@@ -126,7 +126,7 @@ def test_changed_validation_code_invalidates_a_previously_built_release(release_
         releases.verify_release(target)
 
 
-def test_reviewed_orchestration_compatibility_is_limited_to_exact_code_revision():
+def test_reviewed_compatibility_is_limited_to_exact_code_revision():
     from automation.validation_policy import EQUIVALENT_REVISIONS, compatible_revision
 
     assert releases.validation_revision() == 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
