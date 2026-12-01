@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import pandas as pd
 import pytest
 
 from automation import native_refresh, refresh_plan
@@ -46,6 +47,27 @@ def test_plan_reads_only_small_metadata_and_records_original_selection(prepared)
     assert result['selection'] == selected and result['changed'] is False
     assert not any(event[0] in ('download','replace','create') for event in store.events)
     assert not any(event[0]=='read' and event[1].endswith(('/nfl.duckdb','/captures.zip')) for event in store.events)
+
+
+def test_plan_discovers_latest_season_from_nflverse_schedule(prepared, monkeypatch):
+    from jobs import refresh
+
+    selected = choose(prepared)
+    observed = []
+
+    def read(url, *, usecols):
+        assert url == 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv'
+        assert usecols == ['season']
+        return pd.DataFrame({'season': [2024, 2025, 2023]})
+
+    def observe(year):
+        observed.append(year)
+        return {'pbp_rds': 'fresh'}
+
+    monkeypatch.setattr(refresh.pd, 'read_csv', read)
+    result = refresh_plan.plan_refresh(selected['pointer'], prepared[0][3], observe=observe)
+    assert result['season'] == 2025 and result['changed'] is True
+    assert observed == [2025]
 
 
 def test_plan_distinguishes_changed_unpublished_and_forced_sources(prepared):
