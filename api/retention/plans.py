@@ -66,8 +66,9 @@ def build_plan(inventory, *, now=None, keep_count=3, minimum_age_days=7):
         if (not receipt or receipt.get('status') != 'verified'
                 or receipt.get('revision') not in service['serving']
                 or receipt.get('image') != refs.get(receipt.get('revision'))
-                or not isinstance(receipt.get('previous_revision'), str)):
-            blockers.append('Missing current verified deployment record: '+service['name'])
+                or not isinstance(receipt.get('previous_revision'), str)
+                or receipt.get('previous_revision') == receipt.get('revision')):
+            blockers.append('Invalid or missing verified deployment record: '+service['name'])
         else:
             active.add(receipt['previous_revision'])
         # Preview still protects all serving/tagged revisions if its receipt is absent.

@@ -69,7 +69,7 @@ def test_missing_release_identity_on_retained_native_image_blocks_cleanup(invent
     assert build_plan(inventory, now=NOW)['blockers']
 
 
-@pytest.mark.parametrize('change', ['missing', 'stale', 'wrong-image', 'missing-rollback'])
+@pytest.mark.parametrize('change', ['missing', 'stale', 'wrong-image', 'missing-rollback', 'same-rollback'])
 def test_missing_or_stale_deployment_proof_blocks_all_application(inventory, change):
     service = inventory['services'][0]
     if change == 'missing':
@@ -78,6 +78,8 @@ def test_missing_or_stale_deployment_proof_blocks_all_application(inventory, cha
         service['deployment']['revision'] = 'not-serving'
     elif change == 'wrong-image':
         service['deployment']['image'] = 'other-image'
+    elif change == 'same-rollback':
+        service['deployment']['previous_revision'] = service['deployment']['revision']
     else:
         service['deployment']['previous_revision'] = 'missing-revision'
     plan = build_plan(inventory, now=NOW)
@@ -237,6 +239,41 @@ def test_scope_rejects_paths_and_shell_metacharacters():
     for project, bucket in [('test-project;command', 'test-bucket'), ('test-project', 'test-bucket/native/releases')]:
         with pytest.raises(ValueError):
             scope(project, bucket)
+
+
+@pytest.mark.parametrize('prior', ['valid', 'missing', 'different-current', 'same-rollback'])
+def test_noop_rollback_preserves_existing_previous_revision(tmp_path, prior):
+    image = SCOPE['repository']+'/nfldb-native@sha256:'+'1'*64
+    revision = 'nfldb-n-123-1'
+    evidence = tmp_path/'result.json'
+    evidence.write_text(json.dumps(dict(status='verified', revision=revision,
+                                        previous_revision=revision, image=image)))
+    previous = dict(kind='native_retention_deployment', format_version=1, status='verified',
+                    revision=revision, image=image, previous_revision='nfldb-n-122-1')
+    if prior == 'different-current':
+        previous['revision'] = 'nfldb-n-121-1'
+    if prior == 'same-rollback':
+        previous['previous_revision'] = revision
+    uri = SCOPE['root']+'/retention/nfldb.json'
+    cloud = object.__new__(Cloud)
+    cloud.scope = SCOPE
+    cloud.services = lambda: [dict(metadata={'name':'nfldb'}, status=dict(traffic=[dict(percent=100,revisionName=revision)]))]
+    cloud.json = lambda *args: {'status':{'imageDigest':image}}
+    cloud.objects = lambda: [] if prior == 'missing' else [dict(uri=uri, generation='42')]
+    writes = []
+    class Store:
+        def read(self, target, version):
+            assert (target, version) == (uri, '42')
+            return json.dumps(previous).encode()
+        def replace(self, *args):
+            writes.append(args)
+    cloud.store = Store()
+    if prior == 'valid':
+        assert cloud.record_deployment(evidence)['status'] == 'unchanged'
+    else:
+        with pytest.raises(ValueError, match='no-op rollback'):
+            cloud.record_deployment(evidence)
+    assert writes == []
 
 
 def test_registry_reads_only_digest_verified_manifest_and_config():
