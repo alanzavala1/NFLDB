@@ -1,0 +1,74 @@
+name: Retain native releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [preview, apply]
+        default: preview
+        required: true
+  workflow_run:
+    workflows: ['Prepare native data release']
+    types: [completed]
+    branches: [main]
+
+# Exclude both preparation/publication and any preview/production traffic change.
+concurrency:
+  group: nfldb-native-refresh
+  cancel-in-progress: false
+
+jobs:
+  retention:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    concurrency:
+      group: nfldb-native-deployment
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      POINTER: ${{ vars.NATIVE_REFRESH_POINTER }}
+      NFL_RETENTION_LOCKED: '1'
+      APPLY_RETENTION: ${{ inputs.operation == 'apply' || (github.event_name == 'workflow_run' && vars.NATIVE_RETENTION_APPLY == 'true') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: api/.python-version
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.11.23'
+      - run: uv sync --locked --project api
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Preview retained and removable versions
+        working-directory: api
+        run: |
+          BUCKET=$(python -c 'import os; from urllib.parse import urlsplit; print(urlsplit(os.environ["POINTER"]).netloc)')
+          test -n "$BUCKET"
+          echo "RETENTION_BUCKET=$BUCKET" >> "$GITHUB_ENV"
+          .venv/bin/python -m jobs.retention --project "$PROJECT_ID" --bucket "$BUCKET" preview \
+            --output "$RUNNER_TEMP/retention-plan.json"
+          jq '{summary,blockers}' "$RUNNER_TEMP/retention-plan.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply reviewed retention policy
+        if: env.APPLY_RETENTION == 'true'
+        working-directory: api
+        run: |
+          .venv/bin/python -m jobs.retention --project "$PROJECT_ID" --bucket "$RETENTION_BUCKET" apply \
+            --plan "$RUNNER_TEMP/retention-plan.json" > "$RUNNER_TEMP/retention-result.json"
+      - name: Preserve cleanup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-retention-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/retention-*.json
+          if-no-files-found: ignore
+          retention-days: 14

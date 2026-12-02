@@ -102,4 +102,5 @@ in [deployment](../DEPLOY.md).
   download does not mix releases; deployment separately checks rollout ordering.
 
 See [local bundles](OFFLINE_RELEASES.md), [capture archives](CAPTURE_ARCHIVES.md)
-and [refresh automation](NATIVE_REFRESH_AUTOMATION.md).
+and [refresh automation](NATIVE_REFRESH_AUTOMATION.md). [Storage retention](STORAGE_RETENTION.md)
+describes how unused releases are removed without deleting live or rollback inputs.
