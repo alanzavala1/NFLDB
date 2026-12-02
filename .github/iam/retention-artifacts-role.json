@@ -1,0 +1,9 @@
+{
+  "title": "NFLDB image retention",
+  "description": "Delete reviewed container versions and their tags in the bound repository.",
+  "stage": "GA",
+  "includedPermissions": [
+    "artifactregistry.tags.delete",
+    "artifactregistry.versions.delete"
+  ]
+}

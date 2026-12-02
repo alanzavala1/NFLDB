@@ -84,3 +84,6 @@ see [Google's authentication action](https://github.com/google-github-actions/au
 The public hostname maps to the production service and follows its traffic
 allocation. Deployment status and revision identities come from workflow receipts
 and Cloud Run, rather than fixed values in this guide.
+
+See [storage retention](docs/STORAGE_RETENTION.md) for cleanup previews, rollback
+protection and permissions for automatic removal of older releases.

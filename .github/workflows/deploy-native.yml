@@ -46,9 +46,9 @@ on:
         type: string
         default: ''
 
-# Rollbacks and deployments share one queue. Never interrupt a traffic change.
+# Deployments, rollbacks and cleanup share one queue across both services.
 concurrency:
-  group: nfldb-native-${{ inputs.target }}
+  group: nfldb-native-deployment
   cancel-in-progress: false
 
 jobs:
@@ -122,6 +122,17 @@ jobs:
 
       - name: Deploy or roll back the selected service
         run: bash .github/scripts/native-deploy.sh
+
+      - name: Record verified deployment for retention
+        if: vars.NATIVE_REFRESH_POINTER != ''
+        env:
+          RETENTION_POINTER: ${{ vars.NATIVE_REFRESH_POINTER }}
+        working-directory: api
+        run: |
+          BUCKET=$(python -c 'import os; from urllib.parse import urlsplit; print(urlsplit(os.environ["RETENTION_POINTER"]).netloc)')
+          test -n "$BUCKET"
+          .venv/bin/python -m jobs.retention --project "$PROJECT_ID" --bucket "$BUCKET" record-deployment \
+            --evidence "$EVIDENCE/result.json"
 
       - name: Preserve deployment evidence
         if: always()
