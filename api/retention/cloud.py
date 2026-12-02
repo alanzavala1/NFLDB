@@ -240,6 +240,15 @@ class Cloud:
         uri = self.scope['root']+'/retention/'+name+'.json'
         matches = [obj for obj in self.objects() if obj['uri'] == uri]
         expected = matches[0]['generation'] if matches else '0'
+        if result['previous_revision'] == result['revision']:
+            previous = json.loads(self.store.read(uri, expected)) if matches else {}
+            if (previous.get('kind') != 'native_retention_deployment'
+                    or previous.get('format_version') != 1 or previous.get('status') != 'verified'
+                    or previous.get('revision') != result['revision'] or previous.get('image') != result['image']
+                    or not isinstance(previous.get('previous_revision'), str)
+                    or previous['previous_revision'] == result['revision']):
+                raise ValueError('A no-op rollback cannot establish missing rollback evidence; repair the record')
+            return dict(uri=uri, status='unchanged', revision=result['revision'])
         record = dict(result, kind='native_retention_deployment', format_version=1,
                       recorded_at=datetime.now(timezone.utc).isoformat())
         with tempfile.TemporaryDirectory(prefix='nfl-retention-record-') as temporary:
