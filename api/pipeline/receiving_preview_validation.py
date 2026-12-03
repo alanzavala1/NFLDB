@@ -26,8 +26,17 @@ def _supported_counts(season: int) -> dict:
 
 def _match(actual: pd.Series, expected: pd.Series, label: str) -> None:
     actual, expected = actual.align(expected, fill_value=0)
-    if not actual.eq(expected).all():
-        raise CandidateError(f"receiving: {label} does not match reference counts")
+    mismatches = actual.index[actual.ne(expected)]
+    if len(mismatches):
+        examples = "; ".join(
+            f"{player!r}: actual={actual[player]:.0f}, expected={expected[player]:.0f}, "
+            f"delta={actual[player] - expected[player]:+.0f}"
+            for player in mismatches[:10]
+        )
+        raise CandidateError(
+            f"receiving: {label} does not match reference counts; "
+            f"{len(mismatches)} player(s) differ; first {min(10, len(mismatches))}: {examples}"
+        )
 
 
 def validate_whole_receiving(overall: pd.DataFrame, weekly: pd.DataFrame,
@@ -48,7 +57,7 @@ def validate_whole_receiving(overall: pd.DataFrame, weekly: pd.DataFrame,
     actual = full.loc[full.player_id.isin(qualified)].groupby("player_id")[fields].sum()
     expected = reference.loc[reference.player_id.isin(qualified)].groupby("player_id")[fields].sum()
     for field in fields:
-        _match(actual[field], expected[field], f"whole-season {field} versus weekly")
+        _match(actual[field], expected[field], f"whole-season {field} versus weekly (season {season})")
     return {"production_matches_weekly": True, "matched_fields": fields,
             "players": len(qualified), "scope": "whole REG nonconversion receiving counts"}
 
