@@ -186,6 +186,21 @@ jobs:
             ${{ runner.temp }}/native-refresh/prepared/fresh-passing/*.log
           if-no-files-found: ignore
 
+      - name: Preserve receiving inputs after failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-receiving-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/run.json
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/overall-*.csv
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/weekly-*.csv
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/pbp-*.rds
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/weekly-*.rds
+            ${{ runner.temp }}/native-refresh/prepared/fresh/receiving/credits-*.rds
+          if-no-files-found: ignore
+
   deploy:
     needs: refresh
     if: needs.refresh.outputs.pointer_generation != '' && vars.NATIVE_REFRESH_TARGET != ''

@@ -16,12 +16,14 @@ def schedule(season):
 
 def test_schedule_matches_installed_provider_filter_without_network(monkeypatch):
     raw = pd.concat([schedule(2023), schedule(2024), schedule(2025)], ignore_index=True)
+    monkeypatch.setattr(context.pd, 'read_csv', lambda url: raw.copy())
+    expected = context.nfl_data_py.import_schedules([2023, 2025])
+
     def read(url):
-        assert url == context.SCHEDULE_CSV
+        assert url == 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv'
         return raw.copy()
 
     monkeypatch.setattr(context.pd, 'read_csv', read)
-    expected = context.nfl_data_py.import_schedules([2023, 2025])
     feed = context.fetch_schedules([2023, 2025])
     pd.testing.assert_frame_equal(feed.data, expected)
     assert [(o.season, o.rows) for o in feed.outcomes('schedules')] == [(2023, 1), (2025, 1)]

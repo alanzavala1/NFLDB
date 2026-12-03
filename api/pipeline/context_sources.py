@@ -6,7 +6,7 @@ import pandas as pd
 
 from pipeline.source_results import SourceError, SeasonalFeed
 
-SCHEDULE_CSV = 'http://www.habitatring.com/games.csv'
+SCHEDULE_CSV = 'https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv'
 
 
 def _fetch(source, season, fetch, *, allow_missing=False):
