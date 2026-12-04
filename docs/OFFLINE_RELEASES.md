@@ -46,6 +46,8 @@ The bundle contains `nfl.duckdb`, `validation.json`, `watermarks.json` and
 `release.json`. The completion manifest is written last and binds file sizes,
 hashes and validation-policy identity. Omitting `--watermarks` creates an empty
 acknowledgment map; packaging alone does not establish source freshness.
+Updated readers can load older releases; older readers reject the new preparation
+format. [Deploy code and data together](../DEPLOY.md#deploy-a-release).
 
 ## Verify and select
 

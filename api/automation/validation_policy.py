@@ -7,10 +7,6 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
-    # Season-bound provenance and conservative reuse; legacy source binding and
-    # every statistical/source/API admission check remain mandatory.
-    '1cdd9de1df541fe3370ffea2b41e0d63745a73e690309640897259365d3a43d8':
-        'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',
     # Add stage timings; calculations, admission and release checks are unchanged.
     '41dfa54aa9fc8d6100b9a436140c2001884db3104af2ea0bbd92b4df6f122a97':
         'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',
@@ -31,3 +27,15 @@ EQUIVALENT_REVISIONS = {
 
 def compatible_revision(code_revision):
     return EQUIVALENT_REVISIONS.get(code_revision, code_revision)
+
+
+# Filled only with exact reviewed code identities. Read compatibility is
+# directional: old readers must reject releases with newer preparation records.
+SEASONAL_POLICY_REVISION = 'bd0e87b14c8e4fa07df493830a4e0d71dc32d797aaedfc1a37297a31b9dfb846'
+
+
+def can_read_revision(stored_revision, reader_revision):
+    return stored_revision == reader_revision or (
+        reader_revision == SEASONAL_POLICY_REVISION
+        and stored_revision == 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
+    )
