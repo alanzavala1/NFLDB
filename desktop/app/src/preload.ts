@@ -11,6 +11,8 @@ const bridge: DesktopBridge = {
   refreshModels: () => ipcRenderer.invoke('nfldb:refresh-models'),
   runFixture: () => ipcRenderer.invoke('nfldb:run-fixture'),
   manageUsage: () => ipcRenderer.invoke('nfldb:manage-usage'),
+  research: input => ipcRenderer.invoke('nfldb:research', input),
+  cancelResearch: () => ipcRenderer.invoke('nfldb:cancel-research'),
   subscribe: listener => {
     const receive = (_event: Electron.IpcRendererEvent, state: DesktopState) => listener(state);
     ipcRenderer.on('nfldb:state-changed', receive);

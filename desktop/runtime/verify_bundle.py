@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from verify_agent import verify_agent
 
 
 EXPECTED = [
@@ -65,9 +66,10 @@ def verify(bundle, architecture=None):
                     ):
                         raise RuntimeError(f"Incorrect aggregate: {rows}")
             cases.append({"case": case, "exit_code": process.returncode, "status": result["status"]})
+        agent = verify_agent(executable, environment, scratch)
         return {"status": "passed", "platform": result["platform"],
                 "architecture": result["architecture"], "versions": result["versions"],
-                "cases": cases, "bundle_bytes": sum(p.stat().st_size for p in moved.rglob("*") if p.is_file())}
+                "cases": cases, "agent": agent, "bundle_bytes": sum(p.stat().st_size for p in moved.rglob("*") if p.is_file())}
 
 
 def main():

@@ -47,7 +47,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: desktop/runtime/uv.lock
       - name: Install locked runtime and build tools
-        run: uv sync --locked --group build
+        run: uv sync --locked --group build --group test
+      - name: Check graph, protocol and subscription transport offline
+        run: uv run --locked --group test pytest -q
       - name: Check the source runtime
         run: uv run --locked --group build python runtime_check.py
       - name: Package the runtime

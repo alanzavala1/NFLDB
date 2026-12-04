@@ -23,5 +23,8 @@ export type DesktopBridge = {
   refreshModels(): Promise<void>;
   runFixture(): Promise<void>;
   manageUsage(): Promise<void>;
+  research(input: ResearchInput): Promise<ResearchReply>;
+  cancelResearch(): Promise<void>;
   subscribe(listener: (state: DesktopState) => void): () => void;
 };
+import type { ResearchInput, ResearchReply } from './research-contract.js';

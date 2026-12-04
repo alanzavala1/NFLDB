@@ -10,6 +10,8 @@ import { runFixture } from './fixture.js';
 import { APP_URL, CSP, rendererFile, trustedDocument } from './protocol.js';
 import { Provider, USAGE_URL } from './provider.js';
 import { SecureStore } from './secure-store.js';
+import { ResearchWorker } from './research-worker.js';
+import { researchInput, type ResearchReply } from './research-contract.js';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const renderer = join(directory, 'renderer');
@@ -26,6 +28,7 @@ let accounts: Accounts;
 const provider = new Provider();
 let catalog: AbortController | undefined;
 let fixture: AbortController | undefined;
+let research: ResearchWorker | undefined;
 let state: DesktopState = { accounts: [], activeId: null, accountBusy: false, models: [],
   modelStatus: 'idle', fixture: null, fixtureBusy: false, planAcknowledged: false };
 
@@ -54,7 +57,8 @@ async function loadModels() {
 
 async function changeAccount(action: () => Promise<unknown>) {
   if (state.accountBusy) throw new DesktopError('account_busy', 'Finish or cancel the current account action first.');
-  state.accountBusy = true; resetModels(); delete state.notice; publish();
+  state.accountBusy = true; research?.cancel(); research = undefined;
+  resetModels(); delete state.notice; publish();
   try { await action(); }
   finally { await accountView(); state.accountBusy = false; publish(); void loadModels(); }
 }
@@ -84,16 +88,41 @@ function installIpc() {
   register('acknowledge-plan', async () => { await accounts.acknowledge(); await accountView(); publish(); });
   register('refresh-models', loadModels);
   register('manage-usage', () => shell.openExternal(USAGE_URL));
+  register('cancel-research', () => { research?.cancel(); research = undefined; });
+  register('research', async (value): Promise<ResearchReply> => {
+    try {
+      const parsed = researchInput.safeParse(value);
+      if (!parsed.success) throw new DesktopError('invalid_input', 'Enter a question and an available model.');
+      const owner = state.activeId;
+      const active = state.accounts.find(account => account.id === owner);
+      if (state.accountBusy || !active?.planEnabled || !state.planAcknowledged) {
+        throw new DesktopError('plan_not_enabled', 'Confirm your ChatGPT plan connection before starting research.');
+      }
+      if (state.modelStatus !== 'ready' || !state.models.some(model => model.slug === parsed.data.model)) {
+        throw new DesktopError('model_unavailable', 'Choose a model available to this account.');
+      }
+      research ??= new ResearchWorker(runtimeBundle(), async () => {
+        if (state.accountBusy || state.activeId !== owner) throw new DesktopError('account_changed', 'The active account changed.');
+        return accounts.accessToken();
+      });
+      return { ok: true, result: await research.run(parsed.data) };
+    } catch (error) {
+      return { ok: false, error: { code: error instanceof DesktopError ? error.code : 'research_failed', message: publicError(error) } };
+    }
+  });
   register('run-fixture', async () => {
     if (fixture) return;
     const controller = new AbortController(); fixture = controller;
     state.fixtureBusy = true; state.fixture = null; delete state.notice; publish();
     try {
-      const bundle = app.isPackaged ? join(process.resourcesPath, 'nfldb-runtime-check')
-        : resolve(process.env.NFLDB_DESKTOP_RUNTIME || join(app.getAppPath(), '../runtime/dist/nfldb-runtime-check'));
-      state.fixture = await runFixture(bundle, controller.signal);
+      state.fixture = await runFixture(runtimeBundle(), controller.signal);
     } finally { fixture = undefined; state.fixtureBusy = false; publish(); }
   });
+}
+
+function runtimeBundle() {
+  return app.isPackaged ? join(process.resourcesPath, 'nfldb-runtime-check')
+    : resolve(process.env.NFLDB_DESKTOP_RUNTIME || join(app.getAppPath(), '../runtime/dist/nfldb-runtime-check'));
 }
 
 async function start() {
@@ -146,4 +175,4 @@ else {
   });
 }
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { accounts?.cancel(); catalog?.abort(); fixture?.abort(); });
+app.on('before-quit', () => { research?.cancel(); accounts?.cancel(); catalog?.abort(); fixture?.abort(); });

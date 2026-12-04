@@ -83,7 +83,11 @@ def check(case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=("aggregate", "invalid-query"), default="aggregate")
+    parser.add_argument("--bridge", action="store_true")
     args = parser.parse_args()
+    if args.bridge:
+        from nfldb_agent.bridge import serve
+        return serve()
     try:
         report = check(args.case)
     except WrenError as error:

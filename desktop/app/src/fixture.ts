@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
-import { resolve, join } from 'node:path';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 import { DesktopError } from './errors.js';
 import type { FixtureView } from './contracts.js';
+import { runtimeEnvironment } from './runtime-env.js';
 
 const resultSchema = z.object({
   status: z.literal('ok'), frozen: z.literal(true), fixture_unchanged: z.literal(true),
@@ -12,15 +13,9 @@ const resultSchema = z.object({
 
 export function runFixture(bundle: string, signal: AbortSignal): Promise<FixtureView> {
   const executable = resolve(bundle, process.platform === 'win32' ? 'nfldb-runtime-check.exe' : 'nfldb-runtime-check');
-  const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    ['SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'LANG'].includes(key.toUpperCase())));
-  environment.PATH = '';
-  environment.PYTHONHOME = join(bundle, 'no-development-python');
-  environment.PYTHONPATH = join(bundle, 'no-development-path');
-  environment.WREN_HOME = join(bundle, 'no-user-settings');
   return new Promise((yes, no) => {
     const child = spawn(executable, ['--case', 'aggregate'], {
-      shell: false, windowsHide: true, env: environment, stdio: ['ignore', 'pipe', 'ignore'],
+      shell: false, windowsHide: true, env: runtimeEnvironment(bundle), stdio: ['ignore', 'pipe', 'ignore'],
       signal, timeout: 60_000,
     });
     let stdout = '', ended = false;

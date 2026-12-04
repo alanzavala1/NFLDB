@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 
 root = Path(SPECPATH)
-metadata = [entry for name in ("duckdb", "wrenai", "wren-core-py")
+metadata = [entry for name in ("duckdb", "wrenai", "wren-core-py", "openai", "langgraph", "langchain-core", "langsmith", "langgraph-checkpoint")
             for entry in copy_metadata(name)]
 analysis = Analysis(
     [str(root / "runtime_check.py")],

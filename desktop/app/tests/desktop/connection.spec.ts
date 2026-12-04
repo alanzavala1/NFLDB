@@ -23,6 +23,9 @@ test('isolated desktop launches, queries its packaged runtime and rejects anothe
     }));
     expect(surface.require).toBe('undefined'); expect(surface.process).toBe('undefined');
     expect(surface.bridge).not.toContain('invoke'); expect(surface.bridge).not.toContain('accessToken');
+    const denied = await page.evaluate(() => window.nfldb.research({ model: 'unavailable', question: 'fixture question' }));
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error.code).toBe('plan_not_enabled');
     const disk = await readFile(join(directory, 'credentials.enc'));
     expect(disk.toString('utf8')).not.toContain('hostId');
     expect(disk.toString('utf8')).not.toContain('urn:uuid:');

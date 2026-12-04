@@ -10,7 +10,8 @@
     "start": "npm run build && electron .",
     "package": "npm run build && electron-forge package",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:desktop": "npm run build && playwright test"
+    "test:desktop": "npm run build && playwright test",
+    "test:subscription": "node scripts/check-subscription.mjs"
   },
   "engines": {
     "node": ">=24.14.0 <25"
