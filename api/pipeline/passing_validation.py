@@ -33,7 +33,14 @@ def validate_passing(conn, core_inputs, passing_inputs, *, log=lambda message: N
         results = {}
         for season in seasons:
             prepared = prepare_passing(conn, season, core_inputs, passing_inputs)
-            require(_json(_record(conn, PREPARATION_TABLE, season)) == _json(prepared.report),
+            actual_record = _record(conn, PREPARATION_TABLE, season)
+            version = actual_record.get('format_version')
+            require(type(version) is int and version in (1, 2), f'passing[{season}]: unsupported preparation version')
+            expected_record = prepared.report
+            if version == 1:
+                expected_record = {**expected_record, 'format_version': 1,
+                                   'core_revision': core_inputs.revision(), 'passing_revision': passing_inputs.revision()}
+            require(_json(actual_record) == _json(expected_record),
                     f"passing[{season}]: preparation differs from bound source replay")
             actual = conn.execute("SELECT * FROM player_splits WHERE category='passing' AND season=?", [season]).df()
             expected = pd.concat(list(prepared.rows.values()), ignore_index=True)

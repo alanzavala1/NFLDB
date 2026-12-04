@@ -1,8 +1,4 @@
-"""Official receiving replacement and coverage records for offline candidates.
-
-These records deliberately block publication until API/UI scope handling and
-the complete receiving-aware release gate are implemented.
-"""
+"""Official receiving rows and season-bound coverage records for offline candidates."""
 from dataclasses import dataclass
 import hashlib
 import json
@@ -87,9 +83,9 @@ def prepare_receiving(conn, season: int, inputs) -> PreparedReceiving:
                                       GROUP BY player_id ORDER BY player_id""").fetchall()
     if dict(admitted) != prepared.qualification["qualifying_plays"]:
         raise CandidateError(f"receiving[{season}]: candidate qualification differs from captured receiving context")
-    report = {"format_version": 1, "status": "offline_integration_only", "publication_ready": False,
+    report = {"format_version": 2, "status": "offline_integration_only", "publication_ready": False,
               "season": season, "source": "nflfastR official receiving calculator",
-              "core_revision": inputs.revision(),
+              "core_revision": inputs.season_revision(season),
               "export_manifest_sha256": hashlib.sha256((directory / "run.json").read_bytes()).hexdigest(),
               "runtime": manifest["runtime"], "qualification": prepared.qualification,
               "whole_reference": prepared.whole, "dimensions": prepared.dimensions,

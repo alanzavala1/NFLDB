@@ -41,6 +41,14 @@ class PassingInputs:
     def revision(self):
         return f"passing export collection SHA256 {self.manifest_sha256} ({len(self.seasons)} seasons)"
 
+    def season_revision(self, season):
+        if file_sha256(self.directory / 'run.json') != self.manifest_sha256 or season not in self.exports:
+            raise SourceError('passing_inputs', season, 'changed collection or missing season')
+        path, digest = self.exports[season]
+        if file_sha256(path / 'run.json') != digest:
+            raise SourceError('passing_inputs', season, 'indexed passing completion changed')
+        return f'passing export SHA256 {digest} (season {season})'
+
 
 def assemble_passing_inputs(directories, output, core_inputs, *, log=print):
     output = output.absolute()

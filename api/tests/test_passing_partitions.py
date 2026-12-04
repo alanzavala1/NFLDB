@@ -45,6 +45,7 @@ def full_export(tmp_path,monkeypatch):
             return SeasonalFeed(data['context'],seasons,[]),SeasonalFeed(data['weekly'].assign(game_id='game',week=1),seasons,[])
         def receiving_run(self,year):return source,{},'a'*64
         def revision(self):return 'captured full-view fixture'
+        def season_revision(self,year):return f'season {year}; captured full-view fixture'
     inputs=Inputs()
     monkeypatch.setattr(preview,'open_core_inputs',lambda _:inputs)
     monkeypatch.setattr(preview,'_check_environment',lambda *args:None)

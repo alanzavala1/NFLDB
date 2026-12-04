@@ -19,13 +19,19 @@ uv run --locked python -m jobs.refresh prepare watermarks.json \
 ```
 
 Preparation copies the source into a separate writable candidate, refreshes the
-requested sources and rebuilds analytics against the supplied collections.
-Historical calculator exports are reused. Compaction rebuilds the closed candidate,
+requested sources and rebuilds changed seasonal analytics plus global ratings
+and career comparisons. Historical calculator exports and verified unchanged
+seasonal outputs are reused; databases without reuse records rebuild all seasons.
+Compaction rebuilds the closed candidate,
 retaining the existing file if rebuilding fails or does not reduce its size.
 Failures produce a warning; compaction needs space for a temporary second database.
 The combined flow checks the candidate and runs full source/statistical/API
 validation during release packaging.
-The ordinary standalone candidate command performs full validation by default.
+The standalone `python -m jobs.prepare` command performs full validation by default.
+Its `--incremental-analytics` option enables the same seasonal reuse with native
+core and passing inputs; `--rebuild-all-analytics` forces every stored REG season
+to rebuild. These options cannot be combined. Advanced vendor data retains its
+existing whole-catalog refresh scope in incremental mode.
 
 To bundle an already prepared database:
 
@@ -40,6 +46,8 @@ The bundle contains `nfl.duckdb`, `validation.json`, `watermarks.json` and
 `release.json`. The completion manifest is written last and binds file sizes,
 hashes and validation-policy identity. Omitting `--watermarks` creates an empty
 acknowledgment map; packaging alone does not establish source freshness.
+Updated readers can load older releases; older readers reject the new preparation
+format. [Deploy code and data together](../DEPLOY.md#deploy-a-release).
 
 ## Verify and select
 

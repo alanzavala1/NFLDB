@@ -114,7 +114,7 @@ def _read(conn, player_id: str) -> dict:
                 "overall": None, "rows": [], "game_coverage": None, "views": {}})
             continue
         total, report = totals[season], reports[season]
-        if total["season"] != season or report["season"] != season or report["format_version"] != 1:
+        if total["season"] != season or report["season"] != season or report["format_version"] not in (1, 2):
             raise ReceivingDataError("Inconsistent prepared receiving season")
         selected = [row for row in rows if row["season"] == season]
         views = {dimension: _view(data["coverage"], total,

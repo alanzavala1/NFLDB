@@ -159,6 +159,13 @@ class ReceivingCoreInputs:
     def revision(self) -> str:
         return f"receiving core bundle SHA256 {self.manifest_sha256}; receiving run SHA256 {self.manifest['files']['receiving-run.json']}"
 
+    def season_revision(self, season: int) -> str:
+        if (season not in self.seasons
+                or file_sha256(self.directory / 'run.json') != self.manifest_sha256
+                or file_sha256(self.source / 'run.json') != self.manifest['files']['receiving-run.json']):
+            raise SourceError('receiving_core_inputs', season, 'missing season or changed source completion')
+        return f'season {season}; {self.revision()}'
+
     def load_feeds(self, play_seasons: list[int], weekly_seasons: list[int]):
         return load_scoped_feeds(lambda year: self.feeds([year]), play_seasons, weekly_seasons, self.seasons)
 

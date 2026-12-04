@@ -183,3 +183,14 @@ def test_collection_cli_needs_no_r_runtime(two_years, tmp_path):
     output = tmp_path / "collection"
     main(["--bundles", *(str(path) for path in two_years), "--output", str(output)])
     assert open_core_inputs(output).seasons == [1999, 2024]
+
+
+def test_season_revision_survives_unrelated_collection_changes(two_years, tmp_path):
+    earlier = assemble_core_inputs(two_years[:1], tmp_path / 'earlier-index', log=lambda _: None)
+    combined = assemble_core_inputs(two_years, tmp_path / 'combined-index', log=lambda _: None)
+    assert earlier.revision() != combined.revision()
+    assert earlier.season_revision(1999) == combined.season_revision(1999)
+    manifest = two_years[0] / 'run.json'
+    manifest.write_bytes(manifest.read_bytes() + b' ')
+    with pytest.raises(SourceError, match='changed'):
+        combined.season_revision(1999)

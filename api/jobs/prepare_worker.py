@@ -10,7 +10,7 @@ from automation.timing import stage_timer
 
 
 def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inputs: Path | None = None,
-            rebuild_all_analytics=False) -> None:
+            rebuild_all_analytics=False, incremental_analytics=False) -> None:
     # Never allow an internal worker invocation to fall back to the serving DB.
     path = os.environ.get('NFL_DB_PATH')
     if not path or not Path(path).is_absolute() or not Path(path).is_file():
@@ -33,6 +33,8 @@ def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inpu
                 options['passing_inputs'] = PassingInputs(passing_inputs)
         if rebuild_all_analytics:
             options['rebuild_all_analytics'] = True
+        if incremental_analytics:
+            options['incremental_analytics'] = True
         with database.write_lock:
             with stage_timer('Ingest sources and build derived analytics'):
                 outcomes = run_ingest(seasons, log=lambda message: print(message, flush=True), **options)
@@ -80,9 +82,10 @@ def main() -> None:
     parser.add_argument('--core-inputs', type=Path)
     parser.add_argument('--passing-inputs', type=Path)
     parser.add_argument('--rebuild-all-analytics', action='store_true')
+    parser.add_argument('--incremental-analytics', action='store_true')
     args = parser.parse_args()
     prepare(args.seasons, core_inputs=args.core_inputs, passing_inputs=args.passing_inputs,
-            rebuild_all_analytics=args.rebuild_all_analytics)
+            rebuild_all_analytics=args.rebuild_all_analytics, incremental_analytics=args.incremental_analytics)
 
 
 if __name__ == '__main__':

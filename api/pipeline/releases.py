@@ -120,6 +120,7 @@ def create_release(database, output, *, core_inputs, passing_inputs, watermarks=
 
 
 def verify_release(directory):
+    from automation.validation_policy import can_read_revision
     directory = Path(directory).resolve()
     try:
         marker = directory / 'release.json'
@@ -128,7 +129,7 @@ def verify_release(directory):
         manifest = json.loads(marker.read_bytes())
         if (type(manifest.get('format_version')) is not int or manifest['format_version'] != 1
                 or manifest.get('kind') != 'native_nfl_release' or set(manifest['files']) != set(FILES)
-                or manifest.get('validation_code_sha256') != validation_revision()):
+                or not can_read_revision(manifest.get('validation_code_sha256'), validation_revision())):
             raise ReleaseError('Invalid release manifest')
         for name in FILES:
             path, record = directory / name, manifest['files'][name]
