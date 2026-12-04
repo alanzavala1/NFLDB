@@ -16,8 +16,11 @@ test('only bundled assets under the renderer root can be served', () => {
 
 test('IPC is restricted to this window main document', () => {
   assert(trustedDocument(APP_URL, true, true));
+  assert(trustedDocument('nfldb://app/#/settings', true, true));
+  assert(trustedDocument('nfldb://app/#/splits?season=2023', true, true));
   assert(!trustedDocument(APP_URL, false, true));
   assert(!trustedDocument(APP_URL, true, false));
   assert(!trustedDocument('https://example.com', true, true));
   assert(!trustedDocument('nfldb://app/other.html', true, true));
+  assert(!trustedDocument('nfldb://app/?file=other#/settings', true, true));
 });

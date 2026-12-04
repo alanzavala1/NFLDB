@@ -5,12 +5,14 @@ on:
     paths:
       - desktop/app/**
       - desktop/runtime/**
+      - frontend/**
       - .github/workflows/desktop-app.yml
   push:
     branches: [main]
     paths:
       - desktop/app/**
       - desktop/runtime/**
+      - frontend/**
       - .github/workflows/desktop-app.yml
   workflow_dispatch:
 
@@ -28,7 +30,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: desktop/app/package-lock.json
+          cache-dependency-path: |
+            desktop/app/package-lock.json
+            frontend/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version-file: desktop/runtime/.python-version
@@ -48,6 +52,9 @@ jobs:
       - name: Install desktop dependencies
         working-directory: desktop/app
         run: npm ci
+      - name: Install shared frontend dependencies
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
       - name: Check account and credential handling
         working-directory: desktop/app
         run: npm test

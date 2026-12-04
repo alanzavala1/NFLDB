@@ -8,6 +8,7 @@ import { CAREER_SEASON } from './constants'
 import { SegmentControl } from './Controls'
 import { AddEntity } from './AddEntity'
 import { MatchupHeader } from './MatchupHeader'
+import { shareableUrl } from '../../desktop/environment'
 
 const selectCls = 'min-h-10 bg-surface-card border border-surface-line text-ink text-xs rounded-lg px-2.5 py-2 focus-visible:outline-2 focus-visible:outline-indigo-400 focus-visible:outline-offset-2'
 
@@ -19,7 +20,7 @@ export function ComparisonControls({ comparison, entities }: {
   const entityCount = entities.length
   const [copied, setCopied] = useState(false)
   return (<Card title="Splits" className="mb-5" allowOverflow action={entityCount > 0 ? (
-    <button onClick={() => { navigator.clipboard?.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
+    <button onClick={() => { void navigator.clipboard?.writeText(shareableUrl()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => setCopied(false)); }}
       className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-mid rounded-lg border border-surface-line px-3 py-1.5 hover:border-indigo-500/60 hover:text-ink transition-colors">
       {copied ? '✓ Copied' : 'Copy link'}
     </button>

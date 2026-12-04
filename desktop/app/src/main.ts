@@ -10,6 +10,7 @@ import { runFixture } from './fixture.js';
 import { APP_URL, CSP, rendererFile, trustedDocument } from './protocol.js';
 import { Provider, USAGE_URL } from './provider.js';
 import { SecureStore } from './secure-store.js';
+import { externalLink, serveApi } from './hosted-api.js';
 
 const directory = dirname(fileURLToPath(import.meta.url));
 const renderer = join(directory, 'renderer');
@@ -109,6 +110,7 @@ async function start() {
   });
   await accountView();
   protocol.handle('nfldb', async request => {
+    if (new URL(request.url).pathname.startsWith('/api/')) return serveApi(request, net.fetch);
     const file = rendererFile(renderer, request.url, request.method);
     if (!file) return new Response('Not found', { status: 404 });
     try {
@@ -119,14 +121,24 @@ async function start() {
     } catch { return new Response('Not found', { status: 404 }); }
   });
   installIpc();
-  window = new BrowserWindow({ width: 980, height: 760, minWidth: 740, minHeight: 620,
-    title: 'NFLDB', backgroundColor: '#f3f5f8', show: false,
+  window = new BrowserWindow({ width: 1360, height: 900, minWidth: 740, minHeight: 620,
+    title: 'NFLDB', backgroundColor: '#0e0d15', show: false,
     webPreferences: { preload: join(directory, 'preload.cjs'), contextIsolation: true,
       sandbox: true, nodeIntegration: false, devTools: !app.isPackaged } });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', event => event.preventDefault());
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, done) => done(false));
-  window.webContents.session.setPermissionCheckHandler(() => false);
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const destination = externalLink(url);
+    if (destination) void shell.openExternal(destination);
+    return { action: 'deny' };
+  });
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!trustedDocument(url, true, true)) event.preventDefault();
+  });
+  window.webContents.session.setPermissionRequestHandler((contents, permission, done, details) => {
+    done(permission === 'clipboard-sanitized-write' && trustedDocument(details.requestingUrl, contents === window?.webContents, details.isMainFrame));
+  });
+  window.webContents.session.setPermissionCheckHandler((contents, permission, _origin, details) => {
+    return permission === 'clipboard-sanitized-write' && trustedDocument(details.requestingUrl || '', contents === window?.webContents, details.isMainFrame);
+  });
   window.webContents.session.on('will-download', event => event.preventDefault());
   window.setMenuBarVisibility(false);
   window.once('ready-to-show', () => {

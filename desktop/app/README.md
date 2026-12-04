@@ -1,11 +1,13 @@
-# Desktop connection check
+# NFLDB desktop
 
-An Electron window for connecting a ChatGPT account, listing its available models
-and querying a bundled Python analytics fixture. It makes no AI inference requests.
+Electron packages the [existing React interface](../../frontend/README.md).
+Scores, standings, leaders, splits, game, team and player pages use the hosted
+NFLDB API and require an internet connection. Browsing does not require sign-in.
 
-Electron owns browser sign-in and encrypted account storage. The React page uses
-a restricted bridge; credentials stay in the main process. The local data check
-runs the packaged Wren/DuckDB executable against synthetic receiving data.
+**Account** manages a ChatGPT connection and lists available models. There is no
+desktop assistant or model inference. Electron owns sign-in and encrypted storage;
+credentials stay outside React. The bundled Python runtime is a synthetic
+analytics fixture, not an offline copy of the NFL database.
 
 ## Run
 
@@ -13,17 +15,19 @@ Requires Node.js 24.14 or later within version 24, npm 11, and a verified runtim
 bundle for the same OS and architecture. Build the bundle using the
 [runtime instructions](../runtime/README.md).
 
-From this directory, in PowerShell:
+Install the shared frontend dependencies, then start Electron. From this
+directory, in PowerShell:
 
 ```powershell
+npm --prefix ../../frontend ci --legacy-peer-deps
 npm ci
 $env:NFLDB_DESKTOP_RUNTIME = (Resolve-Path ../runtime/dist/nfldb-runtime-check).Path
 npm start
 ```
 
-Choose **Continue with ChatGPT** and review the permissions in your system browser.
+Open **Account → Continue with ChatGPT** and review the permissions in your browser.
 Only a verified connection with ChatGPT plan permission can load its model list.
-**Manage usage** opens ChatGPT's access and usage settings.
+**Manage ChatGPT usage** opens ChatGPT's access and usage settings.
 
 Credentials are encrypted with Electron's asynchronous `safeStorage` API under
 the OS application-data directory, in `NFLDB Desktop/credentials.enc`. Sign-out
@@ -40,9 +44,15 @@ npm run test:desktop
 npm run package
 ```
 
-Unit tests use a simulated OAuth server and signed fixture tokens. The desktop
-test launches Electron with an isolated account store and runs the real bundled
-query. Neither test uses a ChatGPT account or makes model requests.
+Unit tests cover account storage, sign-in and the read-only API adapter. The desktop
+test exercises the shared pages, search, reloads and account bridge with controlled
+HTTP responses and an isolated account store. It also checks the real bundled
+fixture query. Tests use no ChatGPT account or model requests.
+
+`npm run build` builds the shared frontend in desktop mode. Hash-based routes
+keep navigation inside the bundled document; `/api` requests go through an
+allowlisted GET-only adapter to `https://nfl-db.cloud.run`. External scripts and
+direct model requests from React are blocked.
 
 Package on the target OS and architecture. Forge embeds the complete runtime
 folder. Windows output is `out/NFLDB-win32-x64/NFLDB.exe`; keep that entire output

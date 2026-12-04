@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve } from 'node:path';
 
 export const APP_URL = 'nfldb://app/';
-export const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'";
+export const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://a.espncdn.com https://static.www.nfl.com; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'";
 
 export function rendererFile(root: string, request: string, method: string): string | null {
   try {
@@ -16,5 +16,10 @@ export function rendererFile(root: string, request: string, method: string): str
 }
 
 export function trustedDocument(url: string, sameContents: boolean, mainFrame: boolean): boolean {
-  return sameContents && mainFrame && url === APP_URL;
+  if (!sameContents || !mainFrame) return false;
+  try {
+    const document = new URL(url);
+    document.hash = '';
+    return document.href === APP_URL;
+  } catch { return false; }
 }

@@ -1,10 +1,11 @@
 /* eslint-disable react-refresh/only-export-components -- app entry point; fast-refresh component-export rules don't apply here */
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom'
 import { LiveScoresProvider } from './features/live-scores/LiveScoresProvider'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
+import { isDesktop } from './desktop/environment'
 
 // Code-split each route so the homepage doesn't ship 1000+ lines of
 // PlayerPage / TeamPage code that the user may never visit. Each importer is
@@ -21,7 +22,6 @@ const routeImporters = {
   leaders:   () => import('./features/leaders/LeadersPage'),
   standings: () => import('./features/standings/StandingsPage'),
   splits:    () => import('./features/splits/SplitsPage'),
-  ask:       () => import('./pages/AskPage'),
 }
 
 const ScoresPage    = lazy(routeImporters.scores)
@@ -31,7 +31,9 @@ const PlayerPage    = lazy(routeImporters.player)
 const LeadersPage   = lazy(routeImporters.leaders)
 const StandingsPage = lazy(routeImporters.standings)
 const SplitsPage    = lazy(routeImporters.splits)
-const AskPage       = lazy(routeImporters.ask)
+const AskPage       = import.meta.env.MODE === 'desktop' ? null : lazy(() => import('./pages/AskPage'))
+const AccountPage   = import.meta.env.MODE === 'desktop' ? lazy(() => import('./desktop/AccountPage')) : null
+const Router = isDesktop ? HashRouter : BrowserRouter
 
 // After the initial page is interactive, quietly warm the other route chunks
 // during idle time. requestIdleCallback yields to anything more important, so
@@ -73,7 +75,7 @@ prefetchRoutes()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+      <Router>
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path="/teams/:teamAbbrev"  element={<TeamPage />} />
@@ -85,10 +87,11 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/leaders"            element={<LeadersPage />} />
             <Route path="/standings"          element={<StandingsPage />} />
             <Route path="/splits"             element={<SplitsPage />} />
-            <Route path="/ask"                element={<AskPage />} />
+            <Route path="/ask"                element={AskPage ? <AskPage /> : <Navigate to="/" replace />} />
+            {AccountPage && <Route path="/settings" element={<AccountPage />} />}
           </Routes>
         </Suspense>
-      </BrowserRouter>
+      </Router>
     </QueryClientProvider>
   </StrictMode>,
 )

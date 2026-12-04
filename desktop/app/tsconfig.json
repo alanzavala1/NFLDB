@@ -6,9 +6,8 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "jsx": "react-jsx",
     "noEmit": true,
-    "types": ["node", "vite/client"]
+    "types": ["node"]
   },
-  "include": ["src", "renderer", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["src", "tests", "playwright.config.ts"]
 }

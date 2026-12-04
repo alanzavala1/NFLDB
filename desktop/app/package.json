@@ -6,7 +6,7 @@
   "type": "module",
   "main": "dist/main.mjs",
   "scripts": {
-    "build": "tsc --noEmit && node scripts/build.mjs && vite build",
+    "build": "tsc --noEmit && node scripts/build.mjs && npm --prefix ../../frontend run build:desktop",
     "start": "npm run build && electron .",
     "package": "npm run build && electron-forge package",
     "test": "node --import tsx --test tests/*.test.ts",
@@ -17,8 +17,6 @@
   },
   "dependencies": {
     "openid-client": "6.9.1",
-    "react": "19.2.5",
-    "react-dom": "19.2.5",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -26,15 +24,11 @@
     "@electron-forge/maker-zip": "8.0.1",
     "@playwright/test": "1.65.2",
     "@types/node": "24.12.2",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
-    "@vitejs/plugin-react": "6.0.1",
     "electron": "45.6.1",
     "esbuild": "0.28.2",
     "jose": "6.2.19",
     "tsx": "4.23.15",
-    "typescript": "6.0.2",
-    "vite": "8.4.1"
+    "typescript": "6.0.2"
   },
   "overrides": {
     "tar": "8.1.2"
