@@ -83,11 +83,15 @@ def validate_snapshot(conn, *, receiving_inputs=None, passing_inputs=None, log=l
         from pipeline.source_results import SourceError
         try:
             check_preparation(conn)
-            receiving = validate_receiving(conn, receiving_inputs, log=log)
-            verify_stored_ftn(conn, receiving_inputs, receiving['played_seasons'])
+            from automation.timing import stage_timer
+            with stage_timer('Validate receiving source replay', log=log):
+                receiving = validate_receiving(conn, receiving_inputs, log=log)
+            with stage_timer('Validate stored charting inputs', log=log):
+                verify_stored_ftn(conn, receiving_inputs, receiving['played_seasons'])
             if official_passing:
                 from pipeline.passing_validation import validate_passing
-                validate_passing(conn, receiving_inputs, passing_inputs, log=log)
+                with stage_timer('Validate passing source replay', log=log):
+                    validate_passing(conn, receiving_inputs, passing_inputs, log=log)
         except (CandidateError, SourceError, KeyError, TypeError, ValueError) as error:
             raise SnapshotValidationError(f'Official snapshot source check failed: {error}') from error
     seasons = [r[0] for r in conn.execute(

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from automation.timing import stage_timer
 from pipeline.passing_inputs import PassingInputs, assemble_passing_inputs
 from pipeline.receiving_core_collection import open_core_inputs, assemble_core_inputs
 from pipeline.receiving_preview import file_sha256
@@ -45,8 +46,10 @@ def replace_input_seasons(core_inputs, passing_inputs, fresh_core, fresh_passing
     exports = {**{year: path for year, (path, _) in passing.exports.items() if year not in replacements}, **exports}
     expected = sorted(set(base.seasons) | replacements)
     output.mkdir()
-    core = assemble_core_inputs([*remaining, *(item.directory for item in _bundles(fresh))], output/'core', log=log)
-    combined = assemble_passing_inputs([exports[year] for year in sorted(exports)], output/'passing', core, log=log)
+    with stage_timer('Validate combined core inputs', log=log):
+        core = assemble_core_inputs([*remaining, *(item.directory for item in _bundles(fresh))], output/'core', log=log)
+    with stage_timer('Validate combined passing exports', log=log):
+        combined = assemble_passing_inputs([exports[year] for year in sorted(exports)], output/'passing', core, log=log)
     if core.seasons != expected or combined.seasons != expected:
         raise ValueError('Combined collections lost season coverage')
     for source in (base, passing, fresh):

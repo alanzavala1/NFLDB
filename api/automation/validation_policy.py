@@ -7,6 +7,9 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Add stage timings; calculations, admission and release checks are unchanged.
+    '41dfa54aa9fc8d6100b9a436140c2001884db3104af2ea0bbd92b4df6f122a97':
+        'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',
     # Compact prepared candidates before running the unchanged release validator.
     'c5bf63ff84635cc7b45baf435e4825b48090b6d36a855cc2dd1733af45389036':
         'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',

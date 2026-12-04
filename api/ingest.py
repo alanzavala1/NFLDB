@@ -4,6 +4,7 @@ Source loading, storage and statistics have focused owners in pipeline/.
 """
 
 from database import get_connection
+from automation.timing import stage_timer
 from pipeline.analytics import prepare_analytics
 from pipeline.loading import load_and_store_raw, load_advanced_stats, load_supplemental_data
 from pipeline.player_stats import build_player_game_stats
@@ -21,7 +22,8 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
     if core_inputs is None and has_official_receiving(conn):
         raise RuntimeError("Official receiving snapshot requires captured offline inputs before any source refresh")
     options = {} if core_inputs is None else {"core_inputs": core_inputs}
-    raw = load_and_store_raw(conn, seasons, log=log, **options)
+    with stage_timer('Load refreshed core sources', log=log):
+        raw = load_and_store_raw(conn, seasons, log=log, **options)
     plays = raw.plays
     outcomes = list(raw.outcomes)
 
@@ -41,7 +43,8 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
     # Requested play seasons are replaced first. A weekly schema migration can
     # also refresh historical official data, so rebuild those dependent stats
     # one season at a time instead of loading all historical plays into memory.
-    build_player_game_stats(conn, plays, seasons, log=log)
+    with stage_timer('Build refreshed player game statistics', log=log):
+        build_player_game_stats(conn, plays, seasons, log=log)
     analytics_seasons = set(seasons)
     weekly_seasons = {o.season for o in outcomes
                       if o.source == 'weekly_player_stats' and o.status == 'loaded'}
@@ -58,13 +61,16 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
         log(f"\nFull analytics rebuild: {sorted(analytics_seasons)}")
     advanced_seasons = sorted(analytics_seasons) if rebuild_all_analytics else seasons
     log(f"\nLoading advanced stats for {advanced_seasons}...")
-    outcomes.extend(load_advanced_stats(conn, advanced_seasons, log=log))
+    with stage_timer('Load advanced vendor statistics', log=log):
+        outcomes.extend(load_advanced_stats(conn, advanced_seasons, log=log))
 
     log(f"\nLoading supplemental vendor data for {seasons}...")
-    outcomes.extend(load_supplemental_data(conn, seasons, log=log))
+    with stage_timer('Load supplemental vendor sources', log=log):
+        outcomes.extend(load_supplemental_data(conn, seasons, log=log))
 
     if rebuild_all_analytics and core_inputs is not None:
-        verify_stored_ftn(conn, core_inputs, sorted(analytics_seasons))
+        with stage_timer('Verify stored charting before analytics', log=log):
+            verify_stored_ftn(conn, core_inputs, sorted(analytics_seasons))
     analytics_options = {} if core_inputs is None else {"receiving_inputs": core_inputs}
     if passing_inputs is not None:
         analytics_options["passing_inputs"] = passing_inputs

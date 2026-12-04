@@ -1,6 +1,7 @@
 """Real analytics plus read-only HTTP validation, and deliberately corrupted data."""
 import asyncio
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -159,6 +160,9 @@ def test_real_validation_command_reads_only_and_checks_http_responses(prepared, 
     result = subprocess.run([sys.executable, '-m', 'jobs.validate', '--database', str(path)],
                             cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)['played_seasons'] == [2023, 2024]
+    assert 'Validate snapshot statistics' in result.stderr
+    assert 'Validate API responses' in result.stderr
     assert '/api/leaders?season=2024' in result.stdout
     assert '/api/leaders?season=2023' in result.stdout
     assert '/api/games/2024_01_BUF_MIA/ratings' in result.stdout

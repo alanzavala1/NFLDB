@@ -1,11 +1,13 @@
 """Offline preparation preserves seasonal scope and global calibration order."""
 import importlib
+import json
 
 import pandas as pd
 import pytest
 
 from pipeline.analytics import prepare_analytics
 from pipeline.source_results import RawLoad, SourceOutcome
+from automation.timing import PREFIX
 
 
 @pytest.fixture
@@ -43,22 +45,30 @@ def test_seasonal_builds_keep_batch_scope_and_global_builds_run_once(preparation
     assert '  player_career_summary: 7 players' in messages
     assert '  player_comparables:    14 rows' in messages
     assert messages[-1] == '\nDone.'
+    timings = [json.loads(message.removeprefix(PREFIX)) for message in messages if message.startswith(PREFIX)]
+    assert len([record for record in timings if record['status'] == 'completed']) == 8
+    assert all(record['elapsed_seconds'] >= 0 for record in timings if record['status'] == 'completed')
 
 
+@pytest.mark.parametrize('error', [RuntimeError('rankings build failed'), KeyboardInterrupt('cancel rankings build')])
 def test_failed_build_stops_preparation_before_later_builds_and_success_log(
-    preparation_steps, monkeypatch,
+    preparation_steps, monkeypatch, error,
 ):
     import power_rankings_builder
 
     def fail(season):
-        raise RuntimeError('rankings build failed')
+        raise error
 
     monkeypatch.setattr(power_rankings_builder, 'materialize', fail)
     messages = []
-    with pytest.raises(RuntimeError, match='rankings build failed'):
+    with pytest.raises(type(error)) as caught:
         prepare_analytics([2024], log=messages.append)
+    assert caught.value is error
     assert preparation_steps == [('team_analytics_builder', (2024,))]
     assert '\nDone.' not in messages
+    timings = [json.loads(message.removeprefix(PREFIX)) for message in messages if message.startswith(PREFIX)]
+    assert timings[-1]['stage'] == 'Build team power rankings'
+    assert timings[-1]['status'] == 'failed'
 
 
 @pytest.mark.parametrize('has_plays', [False, True])

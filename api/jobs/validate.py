@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 
+from automation.timing import stage_timer
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -37,8 +38,11 @@ def main(argv=None):
         if args.passing_inputs is not None:
             from pipeline.passing_inputs import PassingInputs
             options['passing_inputs'] = PassingInputs(args.passing_inputs)
-        report = validate_snapshot(conn, **options)
-        report['api_requests'] = asyncio.run(check_api(conn, report['played_seasons']))
+        diagnostic = lambda message: print(message, file=sys.stderr)
+        with stage_timer('Validate snapshot statistics', log=diagnostic):
+            report = validate_snapshot(conn, **options)
+        with stage_timer('Validate API responses', log=diagnostic):
+            report['api_requests'] = asyncio.run(check_api(conn, report['played_seasons']))
         print(json.dumps(report, sort_keys=True))
     finally:
         database.close_connection()
