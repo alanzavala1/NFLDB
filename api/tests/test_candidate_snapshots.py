@@ -45,6 +45,15 @@ database.ensure_indexes = lambda **kwargs: None
 import pipeline.awards
 pipeline.awards.load_player_awards = lambda conn: None
 from jobs.prepare_worker import prepare
+if os.environ.get('CANDIDATE_TEST_MODE') in ('compact_fail', 'compact_interrupt', 'compact_timeout'):
+    import pipeline.compaction
+    def fail_compaction(path):
+        if os.environ.get('CANDIDATE_TEST_MODE') == 'compact_timeout':
+            raise __import__('subprocess').TimeoutExpired(['copy'], 300)
+        if os.environ.get('CANDIDATE_TEST_MODE') == 'compact_interrupt':
+            raise KeyboardInterrupt('cancel compaction')
+        raise OSError('compaction failed after preparation')
+    pipeline.compaction.compact_candidate = fail_compaction
 prepare([int(s) for s in sys.argv[1:]])
 '''
 
@@ -124,6 +133,72 @@ def test_partial_build_and_failed_validation_remove_candidate_preserve_source(
 def test_schedule_only_new_season_is_allowed(source, synthetic_worker, tmp_path, monkeypatch):
     monkeypatch.setenv('CANDIDATE_TEST_MODE', 'unplayed')
     snapshots.prepare_candidate(source, tmp_path / 'future.duckdb', [2027])
+
+
+def test_real_worker_compacts_before_full_validation(source, synthetic_worker, tmp_path, monkeypatch, capfd):
+    with duckdb.connect(str(source)) as conn:
+        conn.execute("CREATE TABLE past_refreshes AS SELECT i, md5(i::VARCHAR) AS payload FROM range(100000) t(i)")
+        conn.execute('CHECKPOINT')
+        conn.execute('DELETE FROM past_refreshes WHERE i % 1000 <> 0')
+        conn.execute('CHECKPOINT')
+    before = digest(source)
+    validated = []
+    def validate(candidate):
+        # This hook is reached only after the actual subprocess has prepared,
+        # closed and compacted the file. Validation reads that replacement.
+        reports = [json.loads(line.removeprefix('Candidate storage: '))
+                   for line in capfd.readouterr().out.splitlines() if line.startswith('Candidate storage: ')]
+        assert len(reports) == 1 and reports[0]['replaced']
+        assert candidate.stat().st_size == reports[0]['after_bytes'] < reports[0]['before_bytes']
+        with duckdb.connect(str(candidate), read_only=True) as conn:
+            assert conn.execute('SELECT count(*) FROM past_refreshes').fetchone() == (100,)
+            assert conn.execute('SELECT total FROM plays WHERE season=2026').fetchone() == (99,)
+            assert conn.execute('PRAGMA database_size').fetchone()[5] == 0
+        validated.append(candidate)
+    monkeypatch.setattr(snapshots, '_run_validation', validate)
+    candidate = tmp_path / 'compacted.duckdb'
+    snapshots.prepare_candidate(source, candidate, [2026])
+    assert validated == [candidate] and digest(source) == before
+    assert not list(tmp_path.glob('.nfldb-compact-*'))
+
+
+@pytest.mark.parametrize('validation_fails', [False, True])
+@pytest.mark.parametrize('failure_mode', ['compact_fail', 'compact_timeout'])
+def test_compaction_failure_warns_and_still_requires_validation(
+    source, synthetic_worker, tmp_path, monkeypatch, capfd, validation_fails, failure_mode,
+):
+    monkeypatch.setenv('CANDIDATE_TEST_MODE', failure_mode)
+    validated = []
+    def validate(candidate):
+        with duckdb.connect(str(candidate), read_only=True) as conn:
+            assert conn.execute('SELECT total FROM plays WHERE season=2026').fetchone() == (99,)
+        validated.append(candidate)
+        if validation_fails:
+            raise RuntimeError('statistics validation failed')
+    monkeypatch.setattr(snapshots, '_run_validation', validate)
+    before = digest(source)
+    candidate = tmp_path / 'fallback.duckdb'
+    if validation_fails:
+        with pytest.raises(RuntimeError, match='statistics validation failed'):
+            snapshots.prepare_candidate(source, candidate, [2026])
+    else:
+        snapshots.prepare_candidate(source, candidate, [2026])
+    assert validated == [candidate] and digest(source) == before
+    assert candidate.exists() is not validation_fails
+    output = capfd.readouterr().out
+    expected = 'Candidate compaction failed' if failure_mode == 'compact_fail' else 'five-minute copy limit'
+    assert expected in output
+    assert 'Normal validation is still required.' in output
+
+
+def test_compaction_cancellation_does_not_fall_back(source, synthetic_worker, tmp_path, monkeypatch):
+    monkeypatch.setenv('CANDIDATE_TEST_MODE', 'compact_interrupt')
+    monkeypatch.setattr(snapshots, '_run_validation', lambda _: pytest.fail('Cancelled preparation reached validation'))
+    before = digest(source)
+    candidate = tmp_path / 'cancelled-compaction.duckdb'
+    with pytest.raises(subprocess.CalledProcessError):
+        snapshots.prepare_candidate(source, candidate, [2026])
+    assert digest(source) == before and not candidate.exists()
 
 
 def test_release_preparation_defers_full_validation_but_checks_downloaded_counts(

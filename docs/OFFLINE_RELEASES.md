@@ -20,8 +20,11 @@ uv run --locked python -m jobs.refresh prepare watermarks.json \
 
 Preparation copies the source into a separate writable candidate, refreshes the
 requested sources and rebuilds analytics against the supplied collections.
-Historical calculator exports are reused. The combined flow checks the candidate
-and runs full source/statistical/API validation during release packaging.
+Historical calculator exports are reused. Compaction rebuilds the closed candidate,
+retaining the existing file if rebuilding fails or does not reduce its size.
+Failures produce a warning; compaction needs space for a temporary second database.
+The combined flow checks the candidate and runs full source/statistical/API
+validation during release packaging.
 The ordinary standalone candidate command performs full validation by default.
 
 To bundle an already prepared database:

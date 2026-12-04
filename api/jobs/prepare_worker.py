@@ -4,6 +4,7 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import subprocess
 
 from automation.timing import stage_timer
 
@@ -55,6 +56,22 @@ def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inpu
                 conn.execute('CHECKPOINT')
     finally:
         database.close_connection()
+    # All ingestion/index writers have closed. Validation in the parent process
+    # will inspect the resulting candidate even if this optional optimization fails.
+    from pipeline.compaction import compact_candidate
+
+    try:
+        with stage_timer('Compact prepared database'):
+            result = compact_candidate(Path(path))
+            print('Candidate storage: ' + json.dumps(result, sort_keys=True), flush=True)
+    except subprocess.TimeoutExpired:
+        print('WARNING: Candidate compaction reached its five-minute copy limit; '
+              'continuing with the existing candidate. Normal validation is still required.', flush=True)
+    except Exception as error:
+        # The compactor preserves the candidate on copy/replacement failure.
+        # Cancellation still propagates; validation failures are never caught here.
+        print(f'WARNING: Candidate compaction failed ({error}); continuing with the '
+              'existing candidate. Normal validation is still required.', flush=True)
 
 
 def main() -> None:
