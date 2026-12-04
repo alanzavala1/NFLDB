@@ -7,6 +7,9 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Compact prepared candidates before running the unchanged release validator.
+    'c5bf63ff84635cc7b45baf435e4825b48090b6d36a855cc2dd1733af45389036':
+        'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',
     # Add bounded count diagnostics; all admission rules are unchanged.
     'bba9a803b44729a290bfc44cc45b11662c4f76098f2d296473a21599f7bbe872':
         'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',

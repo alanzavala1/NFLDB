@@ -51,9 +51,19 @@ situational label is available. See [receiving](RECEIVING_RELEASE_VALIDATION.md)
 ## Candidate and release
 
 A candidate is a new writable copy of a closed source database. The worker
-prepares it in a separate process, then closes it for read-only validation.
+prepares it in a separate process, closes its writer and rebuilds it into a fresh
+compact file. The smaller file replaces only the working candidate; an equal or
+larger rebuild is discarded. Read-only validation then checks that candidate.
 Existing source files are never overwritten. A pending DuckDB WAL must be
 checkpointed by closing its writer before copying.
+
+Compaction reports before/after bytes and needs temporary disk space for a second
+database. Copying runs in a separate process with a five-minute limit. A timeout
+stops that process before cleaning up its files. Copy or replacement failures
+produce a warning and retain the existing candidate for normal validation.
+Validation failures still prevent publication.
+Cleanup warnings identify any remaining `.nfldb-compact-*` directory; remove it
+after the preparation process has exited to recover temporary disk space.
 
 Validation checks schemas/keys, captured inputs, official calculations,
 statistical reconciliation, supplied-game coverage and representative API reads.
