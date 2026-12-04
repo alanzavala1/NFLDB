@@ -49,6 +49,39 @@ def test_plan_reads_only_small_metadata_and_records_original_selection(prepared)
     assert not any(event[0]=='read' and event[1].endswith(('/nfl.duckdb','/captures.zip')) for event in store.events)
 
 
+def test_bootstrap_can_plan_and_download_a_selected_previous_policy_release(case, tmp_path, monkeypatch):
+    from publication import selection
+    from tests.test_publication import publish
+    from tests.test_publication_selection import SelectedStore, POINTER
+
+    previous = 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
+    marker = case[0] / 'release.json'
+    value = json.loads(marker.read_bytes())
+    marker.write_text(json.dumps({**value, 'validation_code_sha256': previous}))
+    store = SelectedStore()
+    # Publish and select as the previous reader, then bootstrap with current code.
+    with monkeypatch.context() as old:
+        old.setattr(native, 'validation_revision', lambda: previous)
+        published = publish((*case[:3], store))
+        selected = selection.select_release(POINTER, published['destination'], store,
+            expected_generation='0', manifest_generation=published['manifest_generation'],
+            manifest_sha256=published['manifest_sha256'])
+    original = dict(store.objects)
+    store.events.clear()
+    plan = refresh_plan.plan_refresh(POINTER, store, season=2024, force=True,
+                                    observe=lambda _: {'source': 'acknowledged'})
+    assert plan['forced'] and plan['changed'] and plan['moved'] == []
+    assert plan['validation_code_sha256'] == native.validation_revision() != previous
+    assert plan['publication']['publication']['validation_code_sha256'] == previous
+    assert not any(event[0] in ('create', 'replace', 'download') for event in store.events)
+    target = tmp_path / 'bootstrap-download'
+    receipt = downloads.download_selected(POINTER, target, store, include_captures=True,
+        pointer_generation=selected['pointer_generation'], pointer_sha256=selected['pointer_sha256'], log=lambda _: None)
+    assert receipt['publication'] == plan['publication']
+    assert native.verify_release(target / 'release')['validation_code_sha256'] == previous
+    assert store.objects == original
+
+
 def test_plan_discovers_latest_season_from_nflverse_schedule(prepared, monkeypatch):
     from jobs import refresh
 

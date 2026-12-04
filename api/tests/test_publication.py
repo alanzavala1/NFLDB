@@ -92,6 +92,26 @@ def test_complete_release_pins_all_payloads_and_writes_marker_last(case):
     assert not any('current.json' in uri for uri in store.latest)
 
 
+@pytest.mark.parametrize('stored', ['previous', 'current'])
+@pytest.mark.parametrize('reader', ['previous', 'current', 'unreviewed'])
+def test_cloud_publication_policy_compatibility_is_directional(case, monkeypatch, stored, reader):
+    current = native.validation_revision()
+    previous = 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
+    if stored == 'previous':
+        marker = case[0] / 'release.json'
+        value = json.loads(marker.read_bytes())
+        marker.write_text(json.dumps({**value, 'validation_code_sha256': previous}))
+    receipt = publish(case)
+    assert receipt['publication']['validation_code_sha256'] == (previous if stored == 'previous' else current)
+    revision = {'previous': previous, 'current': current, 'unreviewed': 'unreviewed-code'}[reader]
+    monkeypatch.setattr(native, 'validation_revision', lambda: revision)
+    if reader == 'current' or reader == stored:
+        assert releases.verify(DESTINATION, case[3]) == receipt
+    else:
+        with pytest.raises(ValueError, match='Invalid publication marker'):
+            releases.verify(DESTINATION, case[3])
+
+
 @pytest.mark.parametrize('name', ['reservation.json', *releases.PAYLOADS, 'publication.json'])
 def test_failed_upload_leaves_no_completion_or_current_pointer(case, name):
     store = case[3]

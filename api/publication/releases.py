@@ -10,6 +10,7 @@ import uuid
 
 import duckdb
 
+from automation.validation_policy import can_read_revision
 from pipeline import releases as native
 from publication.archive import verify_archive
 from publication.gcs import generation, prefix
@@ -129,7 +130,7 @@ def verify(destination, store, *, marker_generation=None, marker_sha256=None):
     if (type(value.get('format_version')) is not int or value['format_version'] != 1
             or value.get('kind') != 'native_nfl_publication' or value.get('destination') != destination
             or set(value['files']) != set(PAYLOADS)
-            or value.get('validation_code_sha256') != native.validation_revision()
+            or not can_read_revision(value.get('validation_code_sha256'), native.validation_revision())
             or not isinstance(value.get('publisher_code_sha256'), str)
             or not re.fullmatch('[0-9a-f]{64}', value['publisher_code_sha256'])
             or set(value['source_revisions']) != {'core', 'passing'}
