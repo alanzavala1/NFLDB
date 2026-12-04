@@ -7,6 +7,10 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Season-bound provenance and conservative reuse; legacy source binding and
+    # every statistical/source/API admission check remain mandatory.
+    '1cdd9de1df541fe3370ffea2b41e0d63745a73e690309640897259365d3a43d8':
+        'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',
     # Add stage timings; calculations, admission and release checks are unchanged.
     '41dfa54aa9fc8d6100b9a436140c2001884db3104af2ea0bbd92b4df6f122a97':
         'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',

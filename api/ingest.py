@@ -13,9 +13,12 @@ from pipeline.receiving_inputs import verify_stored_ftn
 from pipeline.source_results import SourceOutcome
 
 
-def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_inputs=None, rebuild_all_analytics=False) -> list[SourceOutcome]:
+def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_inputs=None,
+               rebuild_all_analytics=False, incremental_analytics=False) -> list[SourceOutcome]:
     """Load source feeds, build player stats, then prepare analytics for the batch."""
     conn = get_connection()
+    if incremental_analytics and (rebuild_all_analytics or core_inputs is None or passing_inputs is None):
+        raise ValueError('Incremental analytics require both native inputs and cannot force a full rebuild')
     from pipeline.passing_build import has_official_passing
     if (passing_inputs is None and has_official_passing(conn)) or (passing_inputs is not None and core_inputs is None):
         raise RuntimeError("Native passing snapshot requires captured core and passing inputs before any source refresh")
@@ -55,11 +58,12 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
             build_player_game_stats(conn, historical, [season], log=log)
             analytics_seasons.add(season)
 
-    if rebuild_all_analytics:
+    forced_seasons = set(analytics_seasons)
+    if rebuild_all_analytics or incremental_analytics:
         analytics_seasons.update(row[0] for row in conn.execute(
             "SELECT DISTINCT season FROM plays WHERE season_type='REG'").fetchall())
-        log(f"\nFull analytics rebuild: {sorted(analytics_seasons)}")
-    advanced_seasons = sorted(analytics_seasons) if rebuild_all_analytics else seasons
+        log(f"\nAnalytics catalog: {sorted(analytics_seasons)}")
+    advanced_seasons = sorted(analytics_seasons) if rebuild_all_analytics or incremental_analytics else seasons
     log(f"\nLoading advanced stats for {advanced_seasons}...")
     with stage_timer('Load advanced vendor statistics', log=log):
         outcomes.extend(load_advanced_stats(conn, advanced_seasons, log=log))
@@ -68,13 +72,23 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
     with stage_timer('Load supplemental vendor sources', log=log):
         outcomes.extend(load_supplemental_data(conn, seasons, log=log))
 
-    if rebuild_all_analytics and core_inputs is not None:
+    if (rebuild_all_analytics or incremental_analytics) and core_inputs is not None:
         with stage_timer('Verify stored charting before analytics', log=log):
             verify_stored_ftn(conn, core_inputs, sorted(analytics_seasons))
     analytics_options = {} if core_inputs is None else {"receiving_inputs": core_inputs}
     if passing_inputs is not None:
         analytics_options["passing_inputs"] = passing_inputs
+    plan = None
+    if incremental_analytics:
+        from pipeline.analytics_reuse import plan_analytics, record_analytics
+        with stage_timer('Check seasonal analytics reuse', log=log):
+            plan = plan_analytics(conn, analytics_seasons, core_inputs, passing_inputs,
+                                  forced=forced_seasons, log=log)
+        analytics_seasons = plan.rebuild
     prepare_analytics(sorted(analytics_seasons), log=log, **analytics_options)
+    if plan is not None:
+        with stage_timer('Record completed seasonal analytics', log=log):
+            record_analytics(conn, plan)
     return outcomes
 
 

@@ -86,6 +86,13 @@ def validate_receiving(conn, inputs, *, log=lambda message: None):
             prepared = prepare_receiving(conn, season, inputs)
             for table, expected in receiving_records(prepared).items():
                 actual = _record(conn, table, season)
+                if table == PREPARATION_TABLE:
+                    version = actual.get('format_version')
+                    _require(type(version) is int and version in (1, 2),
+                             f'{table}[{season}]: unsupported preparation version')
+                    if version == 1:
+                        # Legacy records still bind the entire current collection.
+                        expected = {**expected, 'format_version': 1, 'core_revision': inputs.revision()}
                 _require(_json(actual) == _json(expected), f"{table}[{season}]: differs from bound source replay")
             actual = conn.execute("SELECT * FROM player_splits WHERE season=? AND category='receiving'", [season]).df()
             expected = pd.concat(list(prepared.exports.rows.values()), ignore_index=True)

@@ -33,7 +33,9 @@ def prepare_passing(conn, season, core_inputs, passing_inputs):
     _same_rows(actual[fields].copy(), expected[fields].copy(),
                ["player_id", "season", "season_type", "week"], season)
     prepared = passing_inputs.load(season, core_inputs)
-    prepared.report["passing_revision"] = passing_inputs.revision()
+    prepared.report['format_version'] = 2
+    prepared.report['core_revision'] = core_inputs.season_revision(season)
+    prepared.report["passing_revision"] = passing_inputs.season_revision(season)
     return prepared
 
 

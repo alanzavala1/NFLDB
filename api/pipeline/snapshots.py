@@ -62,12 +62,14 @@ def _run_job(candidate: Path, module: str, arguments: list[str], *, read_only=Fa
 
 
 def _run_worker(candidate: Path, seasons: list[int], *, core_inputs: Path | None = None,
-                passing_inputs: Path | None = None, rebuild_all_analytics=False) -> None:
+                passing_inputs: Path | None = None, rebuild_all_analytics=False, incremental_analytics=False) -> None:
     arguments = ['--seasons', *(str(s) for s in seasons)]
     if core_inputs is not None:
         arguments.extend(['--core-inputs', str(core_inputs)])
     if rebuild_all_analytics:
         arguments.append('--rebuild-all-analytics')
+    if incremental_analytics:
+        arguments.append('--incremental-analytics')
     if passing_inputs is not None:
         arguments.extend(['--passing-inputs', str(passing_inputs)])
     _run_job(candidate, 'jobs.prepare_worker', arguments)
@@ -147,7 +149,7 @@ def check_preparation(conn, seasons: list[int] | None = None) -> dict:
 
 def prepare_candidate(source: Path, candidate: Path, seasons: list[int], log=print, *,
                       core_inputs: Path | None = None, passing_inputs: Path | None = None,
-                      rebuild_all_analytics=False, validate=True) -> Path:
+                      rebuild_all_analytics=False, incremental_analytics=False, validate=True) -> Path:
     """Copy a closed snapshot, prepare and validate in isolated processes.
 
     Never replaces source. Failed candidates are removed after the worker exits.
@@ -160,6 +162,8 @@ def prepare_candidate(source: Path, candidate: Path, seasons: list[int], log=pri
     if not seasons or any(type(s) is not int or s < 1999 for s in seasons):
         raise ValueError('Provide at least one integer season from 1999 onward')
     seasons = sorted(set(seasons))
+    if incremental_analytics and (rebuild_all_analytics or core_inputs is None or passing_inputs is None):
+        raise ValueError('Incremental analytics require both native inputs and cannot force a full rebuild')
     if core_inputs is not None:
         core_inputs = Path(core_inputs).resolve()
     if passing_inputs is not None:
@@ -177,6 +181,8 @@ def prepare_candidate(source: Path, candidate: Path, seasons: list[int], log=pri
         options = {} if core_inputs is None else {'core_inputs': core_inputs}
         if rebuild_all_analytics:
             options['rebuild_all_analytics'] = True
+        if incremental_analytics:
+            options['incremental_analytics'] = True
         if passing_inputs is not None:
             options['passing_inputs'] = passing_inputs
         _run_worker(candidate, seasons, **options)

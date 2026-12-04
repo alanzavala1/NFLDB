@@ -86,6 +86,12 @@ class ReceivingCoreCollection:
     def revision(self) -> str:
         return f"receiving core collection SHA256 {self.manifest_sha256} ({len(self.seasons)} seasons)"
 
+    def season_revision(self, season: int) -> str:
+        if (season not in self.owners
+                or file_sha256(self.directory / 'run.json') != self.manifest_sha256):
+            raise SourceError('receiving_core_inputs', season, 'missing season or changed collection')
+        return self.owners[season].season_revision(season)
+
 
 def open_core_inputs(directory: Path) -> ReceivingCoreInputs | ReceivingCoreCollection:
     """Serving-independent reader for a single run or a completed collection."""
