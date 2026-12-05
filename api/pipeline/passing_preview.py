@@ -23,8 +23,8 @@ def _csv(output, manifest, name, season):
                        dtype={"player_id": "string", "passer_player_id": "string", "gsis_player_id": "string", "split_value": "string"})
 
 
-def validated_passing_inputs(output, inputs, season, request, policy, *, version=2, kind="passing_down_metrics_preview"):
-    """Read only hash-bound exports and compare context/reference to typed inputs."""
+def verified_passing_manifest(output, season, request, policy, *, version=2, kind="passing_down_metrics_preview"):
+    """Verify the completion marker, request and frozen calculator files."""
     manifest = json.loads((output / "run.json").read_bytes())
     if (type(manifest.get("format_version")) is not int or manifest["format_version"] != version
             or manifest.get("kind") != kind
@@ -41,6 +41,12 @@ def validated_passing_inputs(output, inputs, season, request, policy, *, version
     if (json.loads((output / "request.json").read_bytes()) != request
             or any(file_sha256(output / name) != digest for name, digest in policy.items())):
         raise SourceError("passing_down_preview", season, "preview request or frozen policy changed")
+    return manifest
+
+
+def validated_passing_inputs(output, inputs, season, request, policy, *, version=2, kind="passing_down_metrics_preview"):
+    """Read only hash-bound exports and compare context/reference to typed inputs."""
+    manifest = verified_passing_manifest(output, season, request, policy, version=version, kind=kind)
     plays, weekly = inputs.feeds([season])
     source = plays.data.loc[plays.data.season_type.eq("REG") & ~plays.data.two_point_attempt.eq(1)]
     context = _csv(output, manifest, "context.csv", season)

@@ -1,9 +1,9 @@
-"""Replace complete seasonal captures in a new, validated pair of collections."""
+"""Replace seasonal captures in a source-bound pair pending full release validation."""
 import json
 from pathlib import Path
 
 from automation.timing import stage_timer
-from pipeline.passing_inputs import PassingInputs, assemble_passing_inputs
+from pipeline.passing_inputs import PassingInputs, bind_passing_inputs
 from pipeline.receiving_core_collection import open_core_inputs, assemble_core_inputs
 from pipeline.receiving_preview import file_sha256
 
@@ -14,7 +14,7 @@ def _bundles(inputs):
 
 
 def replace_input_seasons(core_inputs, passing_inputs, fresh_core, fresh_passing, output, *, log=print):
-    """Reuse historical bytes, validate every season, write pair marker last.
+    """Reuse historical bytes, bind every season, write pair marker last.
 
     No source edits, downloads, R execution, DB writes or publication. Refuse a
     partial replacement of a multi-season bundle rather than dropping history.
@@ -48,8 +48,8 @@ def replace_input_seasons(core_inputs, passing_inputs, fresh_core, fresh_passing
     output.mkdir()
     with stage_timer('Validate combined core inputs', log=log):
         core = assemble_core_inputs([*remaining, *(item.directory for item in _bundles(fresh))], output/'core', log=log)
-    with stage_timer('Validate combined passing exports', log=log):
-        combined = assemble_passing_inputs([exports[year] for year in sorted(exports)], output/'passing', core, log=log)
+    with stage_timer('Bind combined passing exports', log=log):
+        combined = bind_passing_inputs([exports[year] for year in sorted(exports)], output/'passing', core, log=log)
     if core.seasons != expected or combined.seasons != expected:
         raise ValueError('Combined collections lost season coverage')
     for source in (base, passing, fresh):
@@ -61,5 +61,5 @@ def replace_input_seasons(core_inputs, passing_inputs, fresh_core, fresh_passing
     with (output/'inputs.json').open('x', encoding='utf-8', newline='\n') as stream:
         json.dump(record, stream, sort_keys=True, indent=2)
         stream.write('\n')
-    log(f'Validated input pair: {output}; database preparation remains separate')
+    log(f'Bound input pair: {output}; full candidate validation is still required')
     return record
