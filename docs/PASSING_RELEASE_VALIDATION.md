@@ -44,10 +44,12 @@ cannot enter a complete build. Output paths must be new. Exports bind their
 season's source/calculator identity, so unchanged historical exports can be reused
 when another season changes or captures move between workers.
 
-`jobs.passing_inputs` indexes exports into a collection; `jobs.refresh_inputs`
-combines refreshed seasons with a historical core/passing pair. Collections must
-cover every stored season required by the build. The
-[refresh worker](NATIVE_REFRESH_AUTOMATION.md) performs this composition automatically.
+`jobs.passing_inputs` replays every export before indexing it into a collection.
+During automated refreshes, `jobs.refresh_inputs` combines fresh and historical
+captures by checking the complete file inventory, hashes, calculator policy and
+source bindings. Full statistical replay runs against the prepared database
+before publication. Collections must cover every stored season required by the
+build. The [refresh worker](NATIVE_REFRESH_AUTOMATION.md) performs this composition automatically.
 
 Validate the prepared database with both matching collections:
 

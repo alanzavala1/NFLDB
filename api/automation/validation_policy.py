@@ -7,6 +7,10 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Defer duplicate composition replay; final source/statistical/API checks
+    # and the release format remain unchanged.
+    'd3aa14dcbe11686ca78775f877e9b3e2c1ba1c6bbe4b045d92195278f1c8f184':
+        'bd0e87b14c8e4fa07df493830a4e0d71dc32d797aaedfc1a37297a31b9dfb846',
     # Add stage timings; calculations, admission and release checks are unchanged.
     '41dfa54aa9fc8d6100b9a436140c2001884db3104af2ea0bbd92b4df6f122a97':
         'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4',

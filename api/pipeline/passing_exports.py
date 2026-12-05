@@ -8,13 +8,13 @@ import pandas as pd
 from pipeline.passing_dimensions import DIMENSIONS, RECEIVING_NAMES, context_split_values
 from pipeline.passing_down import COUNTS, _require, adapt_passing_partition
 from pipeline.passing_metrics import apply_passing_metrics, verify_passing_first_downs
-from pipeline.passing_preview import _csv, validated_passing_inputs
+from pipeline.passing_preview import _csv, validated_passing_inputs, verified_passing_manifest
 from pipeline.passing_summary import prepare_passing_summary
 from pipeline.receiving_context_rules import POLICIES
 from pipeline.receiving_core_inputs import _same_rows
 from pipeline.receiving_inputs import verify_receiving_inputs
 from pipeline.receiving_preview import file_sha256
-from pipeline.receiving_splits import read_export_csv
+from pipeline.receiving_splits import read_export_csv, read_export_bytes
 
 
 @dataclass
@@ -30,8 +30,7 @@ def passing_policy():
         ("environment.R", api / "r/environment.R"), ("renv.lock", api / "r/renv.lock"))}
 
 
-def load_passing_season(output: Path, inputs, season: int, *, require_all=True) -> PassingSeason:
-    """No R, network or writes: replay native rows against the bound core capture."""
+def _passing_request(output, inputs, season, require_all):
     request = json.loads((output / "request.json").read_bytes())
     dimensions = request.get("dimensions")
     _require(isinstance(dimensions, list) and bool(dimensions)
@@ -44,6 +43,32 @@ def load_passing_season(output: Path, inputs, season: int, *, require_all=True) 
              and request.get("source_run_sha256") == source_sha
              and isinstance(request.get("core_revision"), str) and bool(request["core_revision"]),
              season, "passing export uses a different core capture")
+    return request, directory, capture, source_sha
+
+
+def bind_passing_export(output: Path, inputs, season: int) -> None:
+    """Check file integrity and source binding without approving the statistics.
+
+    Full source/statistical replay remains required by load_passing_season and
+    the release validator. Do not treat a bound collection as publication-ready.
+    """
+    request, _, _, _ = _passing_request(output, inputs, season, require_all=True)
+    manifest = verified_passing_manifest(output, season, request, passing_policy(),
+                                         version=3, kind='passing_splits_preview')
+    _require(manifest.get('dimensions') == request['dimensions'], season, 'passing completion dimensions changed')
+    required = {'whole.csv', 'context.csv', 'metric-context.csv', 'metric-credits.csv', 'weekly.csv'}
+    for dimension in DIMENSIONS:
+        required.update((f'{dimension}.csv', f'classified-{dimension}.csv',
+                         f'excluded-{dimension}.csv', f'membership-{dimension}.csv'))
+    _require(required <= set(manifest['files']), season, 'incomplete passing export inventory')
+    for name in manifest['files']:
+        read_export_bytes(output, manifest, name, season=season)
+
+
+def load_passing_season(output: Path, inputs, season: int, *, require_all=True) -> PassingSeason:
+    """No R, network or writes: replay native rows against the bound core capture."""
+    request, directory, capture, source_sha = _passing_request(output, inputs, season, require_all)
+    dimensions = request['dimensions']
     # Data identity is the leaf manifest and consumed values. The outer index
     # and physical paths may change when another season refreshes or CI restores
     # the same immutable capture into a different workspace.

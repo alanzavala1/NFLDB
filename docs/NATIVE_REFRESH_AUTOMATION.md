@@ -29,7 +29,8 @@ must allow release creation and conditional selection updates; see
 2. Stop if unchanged. Otherwise download the pinned database/captures and restore
    the historical input collections.
 3. Capture the refreshed season, calculate passing exports, and combine them with
-   unchanged history. Historical R exports are reused.
+   unchanged history. Historical R exports are reused; passing composition checks
+   [file integrity and source bindings](PASSING_RELEASE_VALIDATION.md#export-and-validate).
 4. Prepare a candidate, validate it during release packaging and pack matching captures.
 5. Publish to a new immutable prefix and conditionally select it using the pointer
    generation observed before preparation.
