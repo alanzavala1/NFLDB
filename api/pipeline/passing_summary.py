@@ -7,7 +7,7 @@ from splits_core import PLAYER_COLUMNS
 def prepare_passing_summary(whole, context, credits, season, qualified):
     """Whole counts were verified before admission by every partition adapter.
 
-    Recheck detailed credits and model populations on the whole play set so a
+    Check detailed-credit counts and model populations on the whole play set so a
     missing Down/context label cannot silently remove production from a summary.
     """
     source = whole.assign(split_value="all")

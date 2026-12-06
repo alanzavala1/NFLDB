@@ -7,6 +7,10 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Share validated credit preparation within one replay; every view's source,
+    # statistical and release checks and all stored formats remain unchanged.
+    '68776548886b3ad675b61a8383fce7697d424e138f0b73de7d6f53d999439852':
+        'bd0e87b14c8e4fa07df493830a4e0d71dc32d797aaedfc1a37297a31b9dfb846',
     # Defer duplicate composition replay; final source/statistical/API checks
     # and the release format remain unchanged.
     'd3aa14dcbe11686ca78775f877e9b3e2c1ba1c6bbe4b045d92195278f1c8f184':
