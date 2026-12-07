@@ -9,7 +9,7 @@ from pipeline.source_results import SourceError
 from pipeline.validation import SnapshotValidationError
 
 
-def validate_passing(conn, core_inputs, passing_inputs, *, log=lambda message: None):
+def validate_passing(conn, core_inputs, passing_inputs, *, log=lambda message: None, reuse=None):
     import splits_builder
     def require(condition, message):
         if not condition:
@@ -32,6 +32,10 @@ def validate_passing(conn, core_inputs, passing_inputs, *, log=lambda message: N
                 "passing: rows outside loaded REG seasons")
         results = {}
         for season in seasons:
+            saved = reuse.lookup('passing', season) if reuse is not None else None
+            if saved is not None:
+                results[season] = saved
+                continue
             prepared = prepare_passing(conn, season, core_inputs, passing_inputs)
             actual_record = _record(conn, PREPARATION_TABLE, season)
             version = actual_record.get('format_version')
@@ -48,6 +52,8 @@ def validate_passing(conn, core_inputs, passing_inputs, *, log=lambda message: N
                     f"passing[{season}]: rows differ from bound source replay")
             results[season] = {"rows": len(actual), "views": len(prepared.rows),
                                "qualified_players": prepared.report["admission"]["qualified_players"]}
+            if reuse is not None:
+                reuse.record('passing', season, results[season])
             log(f"Passing[{season}]: {len(actual):,} rows and coverage records match bound inputs")
         return {"status": "passed", "publication_ready": False, "played_seasons": seasons,
                 "core_revision": core_inputs.revision(), "passing_revision": passing_inputs.revision(), "seasons": results}

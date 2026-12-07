@@ -18,18 +18,21 @@ def capture_versions(core_inputs, seasons):
 
 
 def prepare_refresh_release(source, candidate, output, seasons, *, core_inputs, passing_inputs,
-                            previous_watermarks, observe, log=print):
+                            previous_watermarks, observe, log=print, mode=None, previous_release=None):
     """No publication or mutation of previous marks. Select the bundle separately.
 
     Reuse only seasonal outputs whose inputs, code and saved rows still match.
-    Legacy candidates rebuild once; global analytics and full validation always run.
+    Global analytics, database checks and API checks always run.
     """
     seasons = sorted(set(seasons))
+    if mode not in (None, 'routine', 'audit', 'rebuild'):
+        raise ValueError('Choose routine, audit or rebuild refresh mode')
     before = {year: observe(year) for year in seasons}
     with stage_timer('Prepare release candidate', log=log):
+        analytics = {'rebuild_all_analytics': True} if mode == 'rebuild' else {'incremental_analytics': True}
         prepared = prepare_candidate(Path(source), Path(candidate), seasons, log=log,
                                      core_inputs=Path(core_inputs), passing_inputs=Path(passing_inputs),
-                                     incremental_analytics=True, validate=False)
+                                     validate=False, **analytics)
     with duckdb.connect(str(prepared), read_only=True) as conn:
         record = check_preparation(conn, seasons)
     outcomes = [SourceOutcome(**value) for value in record['source_outcomes']]
@@ -40,7 +43,11 @@ def prepare_refresh_release(source, candidate, output, seasons, *, core_inputs, 
         marks = acknowledged_watermarks(marks, year, before[year], after, outcomes,
                                        captured_core=True, core_versions=versions[year])
     with stage_timer('Validate and package release', log=log):
+        options = {}
+        if mode is not None:
+            options = dict(record_evidence=True, previous_release=previous_release,
+                           forced=seasons, full_replay=mode in ('audit', 'rebuild'))
         manifest = create_release(prepared, output, core_inputs=core_inputs, passing_inputs=passing_inputs,
-                                  watermarks=marks)
+                                  watermarks=marks, **options)
     log(f'Validated release bundle: {output}; current release selection is unchanged')
     return manifest

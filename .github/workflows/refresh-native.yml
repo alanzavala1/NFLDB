@@ -2,7 +2,8 @@ name: Prepare native data release
 
 on:
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '0 9 * * 0-3,5-6'
+    - cron: '0 9 * * 4'
   workflow_dispatch:
     inputs:
       pointer:
@@ -15,6 +16,11 @@ on:
         description: 'Prepare even when watched sources are unchanged'
         type: boolean
         default: false
+      mode:
+        description: 'Routine: reuse unchanged validation; audit: replay all; rebuild: rebuild all analytics and replay all'
+        type: choice
+        options: [routine, audit, rebuild]
+        default: routine
 
 # Preparation publishes immutable native data and conditionally updates selection.
 # NATIVE_REFRESH_TARGET opts into deploying that exact selection after validation.
@@ -37,6 +43,7 @@ jobs:
       POINTER: ${{ inputs.pointer || vars.NATIVE_REFRESH_POINTER }}
       REFRESH_SEASON: ${{ inputs.season }}
       FORCE: ${{ inputs.force && '1' || '0' }}
+      REFRESH_MODE: ${{ inputs.mode || (github.event.schedule == '0 9 * * 4' && 'audit' || 'routine') }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       NFL_TEST_MODE: '1'
       NFL_DB_READ_ONLY: '1'
@@ -80,7 +87,7 @@ jobs:
           if [[ -n "$REFRESH_SEASON" ]]; then OPTIONS+=(--season "$REFRESH_SEASON"); fi
           if [[ "$FORCE" == 1 ]]; then OPTIONS+=(--force); fi
           .venv/bin/python -m jobs.refresh_native plan --pointer "$POINTER" \
-            --output "$REFRESH_ROOT/plan.json" "${OPTIONS[@]}"
+            --output "$REFRESH_ROOT/plan.json" --mode "$REFRESH_MODE" "${OPTIONS[@]}"
           echo "changed=$(jq -r .changed "$REFRESH_ROOT/plan.json")" >> "$GITHUB_OUTPUT"
 
       - name: Download exact base snapshot and historical captures
@@ -140,6 +147,17 @@ jobs:
                   for record in records:
                       if record['status'] != 'started':
                           summary.write(f"| {record['stage']} | {record['status']} | {record['elapsed_seconds']:.3f} |\n")
+                  report = path.parent / 'prepared/release/validation.json'
+                  if report.is_file():
+                      validation = json.loads(report.read_text(encoding='utf-8'))
+                      evidence = validation['validation_evidence']
+                      summary.write('\n### Seasonal validation\n\n')
+                      summary.write('| Checks | Replayed seasons | Reused seasons |\n| --- | ---: | ---: |\n')
+                      for category in ('receiving', 'passing'):
+                          replayed = len(evidence['replayed_seasons'][category])
+                          reused = len(evidence['reused_seasons'][category])
+                          summary.write(f'| {category.title()} | {replayed} | {reused} |\n')
+                      summary.write(f"\nAPI checks passed: {len(validation['api_requests'])}\n")
           PY
 
       # Preparation can take long enough to outlive the initial credentials.

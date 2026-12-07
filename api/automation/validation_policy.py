@@ -37,13 +37,19 @@ def compatible_revision(code_revision):
     return EQUIVALENT_REVISIONS.get(code_revision, code_revision)
 
 
-# Filled only with exact reviewed code identities. Read compatibility is
-# directional: old readers must reject releases with newer preparation records.
+PRE_SEASONAL_POLICY_REVISION = 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
 SEASONAL_POLICY_REVISION = 'bd0e87b14c8e4fa07df493830a4e0d71dc32d797aaedfc1a37297a31b9dfb846'
+EVIDENCE_POLICY_REVISION = 'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf'
+
+# Older releases remain readable, but their reports carry no reusable evidence.
+READ_COMPATIBILITY = {
+    SEASONAL_POLICY_REVISION: frozenset({PRE_SEASONAL_POLICY_REVISION}),
+    EVIDENCE_POLICY_REVISION: frozenset({PRE_SEASONAL_POLICY_REVISION, SEASONAL_POLICY_REVISION}),
+}
 
 
 def can_read_revision(stored_revision, reader_revision):
-    return stored_revision == reader_revision or (
-        reader_revision == SEASONAL_POLICY_REVISION
-        and stored_revision == 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
+    return isinstance(stored_revision, str) and (
+        stored_revision == reader_revision
+        or stored_revision in READ_COMPATIBILITY.get(reader_revision, ())
     )

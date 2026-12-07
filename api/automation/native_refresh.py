@@ -63,6 +63,7 @@ def prepare_refresh(plan_path, download, workspace, *, rscript, library, run=run
         base = restore_captures(download/'captures.zip', workspace/'history')
     fresh, passing, inputs = workspace/'fresh', workspace/'fresh-passing', workspace/'inputs'
     runtime = ('--rscript', rscript, '--r-library', library)
+    mode = plan.get('mode', 'routine')
     log(f'Capturing fresh native inputs for {year}')
     with stage_timer('Capture fresh native season', log=log):
         run('jobs.capture_core', '--season', year, '--output', fresh, *runtime)
@@ -74,12 +75,13 @@ def prepare_refresh(plan_path, download, workspace, *, rscript, library, run=run
     with stage_timer('Combine fresh and historical inputs', log=log):
         run('jobs.refresh_inputs', '--core-inputs', base['core'], '--passing-inputs', base['passing'],
             '--fresh-core', fresh/'core', '--fresh-passing', passing, '--output', inputs)
-    log('Preparing candidate and validating every stored season and API view')
+    log(f'Preparing and validating candidate in {mode} mode')
     with stage_timer('Prepare candidate and validate release', log=log):
         run('jobs.refresh', 'prepare', download/'release/watermarks.json',
             '--source', download/'release/nfl.duckdb', '--candidate', workspace/'candidate.duckdb',
             '--release', workspace/'release', '--seasons', year,
-            '--core-inputs', inputs/'core', '--passing-inputs', inputs/'passing')
+            '--core-inputs', inputs/'core', '--passing-inputs', inputs/'passing',
+            '--mode', mode, '--previous-release', download/'release')
     log('Packing the matching captured inputs')
     with stage_timer('Pack captured inputs', log=log):
         run('jobs.captures', 'pack', '--core-inputs', inputs/'core', '--passing-inputs', inputs/'passing',

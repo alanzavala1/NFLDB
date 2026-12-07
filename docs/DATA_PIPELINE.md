@@ -46,8 +46,8 @@ Native refreshes reuse seasonal tables only when their captured inputs, calculat
 code, source schemas, schedules, charting and saved output rows match the previous build.
 Refreshed seasons always rebuild. Missing reuse records trigger a rebuild, so
 older databases establish those records on their first refresh. Global ratings
-and career comparisons recalculate each time; full validation still checks every
-season. `pipeline/analytics_reuse.py` owns these checks.
+and career comparisons recalculate each time. See
+[scheduled refresh](NATIVE_REFRESH_AUTOMATION.md#configuration) for validation modes.
 
 Passing and receiving replay official captured exports. Other categories retain
 their own builders and validation rules. Counts, modeled metrics and context
