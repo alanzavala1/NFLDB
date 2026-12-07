@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -9,6 +10,8 @@ from automation.refresh_plan import read_plan, write_record
 from automation.timing import stage_timer
 from pipeline import releases as native
 from pipeline.capture_archive import restore_captures
+from pipeline.refresh_release import capture_versions
+from pipeline.upstream_assets import CORE_ASSETS, asset_version, observe_core_assets
 from publication.archive import verify_archive
 from publication.releases import fingerprint
 
@@ -41,6 +44,39 @@ def run_job(module, *arguments):
                    cwd=Path(__file__).resolve().parents[1], env=env, check=True)
 
 
+def can_reuse_captures(plan, core_inputs):
+    """Use the previous capture only while all three RDS versions still match."""
+    year = plan['season']
+    moved = plan.get('moved', [])
+    if (plan.get('mode', 'routine') != 'routine' or plan.get('forced') or not moved
+            or set(moved).intersection(CORE_ASSETS)
+            or year not in plan['publication']['publication']['seasons']):
+        return False
+    planned = {key: plan['observed_versions'].get(key) for key in CORE_ASSETS}
+    if not all(planned.values()) or capture_versions(core_inputs, [year])[year] != planned:
+        return False
+    # A game batch can land after planning but before the archive is restored.
+    # Recheck before using the previous capture. Release preparation independently
+    # observes upstream again and acknowledges only the versions actually consumed.
+    return {key: asset_version(asset) for key, asset in observe_core_assets(year).items()} == planned
+
+
+def refresh_capture_inputs(base, workspace, year, runtime, run, log):
+    fresh, passing, inputs = workspace/'fresh', workspace/'fresh-passing', workspace/'inputs'
+    log(f'Capturing fresh native inputs for {year}')
+    with stage_timer('Capture fresh native season', log=log):
+        run('jobs.capture_core', '--season', year, '--output', fresh, *runtime)
+    log(f'Calculating all passing views for {year}')
+    with stage_timer('Calculate fresh passing views', log=log):
+        run('jobs.passing_preview', '--core-inputs', fresh/'core', '--season', year,
+            '--exports', passing, *runtime)
+    log('Combining refreshed season with unchanged historical inputs')
+    with stage_timer('Combine fresh and historical inputs', log=log):
+        run('jobs.refresh_inputs', '--core-inputs', base['core'], '--passing-inputs', base['passing'],
+            '--fresh-core', fresh/'core', '--fresh-passing', passing, '--output', inputs)
+    return inputs/'core', inputs/'passing'
+
+
 def prepare_refresh(plan_path, download, workspace, *, rscript, library, run=run_job, log=print):
     workspace, download = Path(workspace).absolute(), Path(download).resolve()
     if workspace.exists() or workspace.is_symlink():
@@ -61,31 +97,28 @@ def prepare_refresh(plan_path, download, workspace, *, rscript, library, run=run
     log('Restoring verified historical captures')
     with stage_timer('Restore historical captures', log=log):
         base = restore_captures(download/'captures.zip', workspace/'history')
-    fresh, passing, inputs = workspace/'fresh', workspace/'fresh-passing', workspace/'inputs'
     runtime = ('--rscript', rscript, '--r-library', library)
     mode = plan.get('mode', 'routine')
-    log(f'Capturing fresh native inputs for {year}')
-    with stage_timer('Capture fresh native season', log=log):
-        run('jobs.capture_core', '--season', year, '--output', fresh, *runtime)
-    log(f'Calculating all passing views for {year}')
-    with stage_timer('Calculate fresh passing views', log=log):
-        run('jobs.passing_preview', '--core-inputs', fresh/'core', '--season', year,
-            '--exports', passing, *runtime)
-    log('Combining refreshed season with unchanged historical inputs')
-    with stage_timer('Combine fresh and historical inputs', log=log):
-        run('jobs.refresh_inputs', '--core-inputs', base['core'], '--passing-inputs', base['passing'],
-            '--fresh-core', fresh/'core', '--fresh-passing', passing, '--output', inputs)
+    reused_captures = can_reuse_captures(plan, base['core'])
+    if reused_captures:
+        log(f'Reusing existing core and passing captures for {year}; all core versions match')
+        core_inputs, passing_inputs = base['core'], base['passing']
+    else:
+        core_inputs, passing_inputs = refresh_capture_inputs(base, workspace, year, runtime, run, log)
     log(f'Preparing and validating candidate in {mode} mode')
     with stage_timer('Prepare candidate and validate release', log=log):
         run('jobs.refresh', 'prepare', download/'release/watermarks.json',
             '--source', download/'release/nfl.duckdb', '--candidate', workspace/'candidate.duckdb',
             '--release', workspace/'release', '--seasons', year,
-            '--core-inputs', inputs/'core', '--passing-inputs', inputs/'passing',
+            '--core-inputs', core_inputs, '--passing-inputs', passing_inputs,
             '--mode', mode, '--previous-release', download/'release')
-    log('Packing the matching captured inputs')
-    with stage_timer('Pack captured inputs', log=log):
-        run('jobs.captures', 'pack', '--core-inputs', inputs/'core', '--passing-inputs', inputs/'passing',
-            '--output', workspace/'captures.zip')
+    if reused_captures:
+        with stage_timer('Copy existing capture archive', log=log):
+            shutil.copyfile(download/'captures.zip', workspace/'captures.zip')
+    else:
+        with stage_timer('Pack captured inputs', log=log):
+            run('jobs.captures', 'pack', '--core-inputs', core_inputs, '--passing-inputs', passing_inputs,
+                '--output', workspace/'captures.zip')
     with stage_timer('Verify completed release', log=log):
         native.verify_release(workspace/'release')
     report = json.loads((workspace/'release/validation.json').read_bytes())
@@ -104,7 +137,8 @@ def prepare_refresh(plan_path, download, workspace, *, rscript, library, run=run
         files['captures.zip'] = fingerprint(workspace/'captures.zip')
     result = dict(format_version=1, kind='native_refresh_ready', season=year, seasons=expected_seasons,
                   selection=plan['selection'], plan_sha256=plan_hash, download_sha256=receipt_hash,
-                  validation_code_sha256=plan['validation_code_sha256'], files=files)
+                  validation_code_sha256=plan['validation_code_sha256'], files=files,
+                  reused_captures=reused_captures)
     write_record(workspace/'refresh.json', result)
     log('Verified refresh ready; cloud publication and selection remain separate')
     return result

@@ -114,6 +114,21 @@ def test_plan_distinguishes_changed_unpublished_and_forced_sources(prepared):
     assert forced['changed'] is True and forced['moved'] == [] and forced['forced'] is True
 
 
+@pytest.mark.parametrize('published', [
+    frozenset(), frozenset({'pbp_rds'}), frozenset({'pbp_rds', 'playstats'}),
+    frozenset(native_refresh.CORE_ASSETS),
+])
+def test_game_day_checks_wait_for_an_entire_core_batch(prepared, published):
+    selected = choose(prepared)
+    def observe(_):
+        return {'source': 'supplemental change', **{key: 'new' if key in published else None
+                                                   for key in native_refresh.CORE_ASSETS}}
+    plan = refresh_plan.plan_refresh(selected['pointer'], prepared[0][3], season=2024,
+                                    after_games=True, observe=observe)
+    assert plan['changed'] is (published == set(native_refresh.CORE_ASSETS))
+    assert plan['after_games'] is True
+
+
 def test_preparation_reuses_jobs_and_finishes_only_after_bundle_and_archive_checks(refresh_case):
     plan,download,work,options,calls,_ = refresh_case
     before = native.digest(download/'release/nfl.duckdb')
@@ -131,6 +146,42 @@ def test_preparation_reuses_jobs_and_finishes_only_after_bundle_and_archive_chec
     assert len(completed) == 11
     assert all(record['elapsed_seconds'] >= 0 for record in completed)
     assert completed[-1]['stage'] == 'Fingerprint completed outputs'
+
+
+@pytest.mark.parametrize('scenario', ['unchanged', 'moved-since-plan', 'missing-proof', 'missing-version',
+                                     'forced', 'audit', 'rebuild', 'core-changed'])
+def test_reuse_captures_only_when_routine_supplemental_update_has_stable_core(refresh_case, monkeypatch, scenario):
+    plan_path, download, work, options, calls, _ = refresh_case
+    plan = json.loads(plan_path.read_bytes())
+    versions = dict.fromkeys(native_refresh.CORE_ASSETS, 'saved')
+    plan.update(moved=['ngs_passing'], observed_versions=dict(versions))
+    saved = dict(versions)
+    latest = dict(versions)
+    if scenario == 'moved-since-plan':
+        latest['pbp_rds'] = 'new'
+    elif scenario == 'missing-proof':
+        saved = {}
+    elif scenario == 'missing-version':
+        del plan['observed_versions']['playstats']
+    elif scenario == 'forced':
+        plan['forced'] = True
+    elif scenario in ('audit', 'rebuild'):
+        plan['mode'] = scenario
+    elif scenario == 'core-changed':
+        plan['moved'].append('weekly_rds')
+    plan_path.write_text(json.dumps(plan))
+    monkeypatch.setattr(native_refresh, 'capture_versions', lambda _, years: {years[0]: saved})
+    monkeypatch.setattr(native_refresh, 'observe_core_assets', lambda _: latest)
+    monkeypatch.setattr(native_refresh, 'asset_version', lambda stamp: stamp)
+
+    result = native_refresh.prepare_refresh(plan_path, download, work, **options)
+    assert result['reused_captures'] is (scenario == 'unchanged')
+    if scenario == 'unchanged':
+        assert [name for name, _ in calls] == ['jobs.refresh']
+        assert native.digest(work/'captures.zip') == native.digest(download/'captures.zip')
+    else:
+        assert [name for name, _ in calls] == ['jobs.capture_core', 'jobs.passing_preview',
+                                               'jobs.refresh_inputs', 'jobs.refresh', 'jobs.captures']
 
 
 @pytest.mark.parametrize('module',['jobs.capture_core','jobs.passing_preview','jobs.refresh_inputs',
