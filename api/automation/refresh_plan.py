@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from pipeline import releases as native
+from pipeline.upstream_assets import CORE_ASSETS
 from publication.releases import _bytes_record, verify
 from publication.selection import read_selection
 
@@ -19,11 +20,13 @@ def write_record(path, value):
 MODES = ('routine', 'audit', 'rebuild')
 
 
-def plan_refresh(pointer, store, *, season=None, force=False, observe=None, mode='routine'):
+def plan_refresh(pointer, store, *, season=None, force=False, observe=None, mode='routine', after_games=False):
     from jobs.refresh import native_remote_watermarks, upstream_latest_season
 
     if mode not in MODES:
         raise ValueError('Choose routine, audit or rebuild refresh mode')
+    if after_games and (force or mode != 'routine'):
+        raise ValueError('Game-day checks require unforced routine mode')
     year = upstream_latest_season() if season is None else season
     if type(year) is not int or year < 1999:
         raise ValueError('Provide an integer season from 1999 onward')
@@ -40,8 +43,15 @@ def plan_refresh(pointer, store, *, season=None, force=False, observe=None, mode
     remote = (observe or native_remote_watermarks)(year)
     moved = sorted(key for key, stamp in remote.items()
                    if stamp is not None and marks.get(f'{key}:{year}') != stamp)
+    if after_games:
+        # nflverse publishes the three core files separately. Wait for the batch
+        # before spending a build on it. Daily refreshes still pick up corrections
+        # or supplemental feeds that arrive independently.
+        changed = set(CORE_ASSETS).issubset(moved)
+    else:
+        changed = bool(moved) or force or mode != 'routine'
     return dict(format_version=1, kind='native_refresh_plan', season=year,
-                changed=bool(moved) or force or mode != 'routine', forced=force, moved=moved, mode=mode,
+                changed=changed, forced=force, moved=moved, mode=mode, after_games=after_games,
                 observed_versions=remote, selection=selected, publication=publication,
                 validation_code_sha256=native.validation_revision())
 

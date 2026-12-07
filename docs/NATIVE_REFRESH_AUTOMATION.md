@@ -2,7 +2,9 @@
 
 The **Prepare native data release** workflow builds new data separately from the
 serving website. It is defined in `.github/workflows/refresh-native.yml` and
-scheduled for 09:00 UTC daily; GitHub scheduling can be delayed.
+scheduled for 09:00 UTC daily. During the season, it also checks after
+[nflverse's scheduled Sunday and prime-time batches](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html).
+GitHub can delay scheduled runs.
 
 ## Configuration
 
@@ -25,6 +27,12 @@ path requires that season's three RDS assets and cannot refresh schedules alone.
 Every prepared release runs the database-wide and API checks. Audit and rebuild
 refresh the requested season and use saved captures for the rest of history.
 
+The extra game-day checks start a single release for the latest available batch
+once play-by-play, weekly player stats and detailed play credits have all changed
+since the selected release. Final scores can appear on the live scoreboard before
+those files finish publishing. Daily runs also pick up individual source changes.
+The manual `after_games` input applies the same batch check in routine mode.
+
 The worker uses Ubuntu 24.04, Python 3.12, uv 0.11.23 and R 4.6.1. Python and R
 locks are verified even when dependency caches are restored. Cloud permissions
 must allow release creation and conditional selection updates; see
@@ -37,7 +45,8 @@ must allow release creation and conditional selection updates; see
 2. If preparation is required, download the pinned database and restore
    the historical input collections.
 3. Capture the refreshed season, calculate passing exports, and combine them with
-   unchanged history. Historical R exports are reused; passing composition checks
+   unchanged history. For a supplemental-only routine update, reuse the current
+   season's captures if all three core file versions still match. Passing composition checks
    [file integrity and source bindings](PASSING_RELEASE_VALIDATION.md#export-and-validate).
 4. Prepare a candidate, validate it during release packaging and pack matching captures.
 5. Publish to a new immutable prefix and conditionally select it using the pointer
