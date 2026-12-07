@@ -16,9 +16,14 @@ def write_record(path, value):
         os.fsync(stream.fileno())
 
 
-def plan_refresh(pointer, store, *, season=None, force=False, observe=None):
+MODES = ('routine', 'audit', 'rebuild')
+
+
+def plan_refresh(pointer, store, *, season=None, force=False, observe=None, mode='routine'):
     from jobs.refresh import native_remote_watermarks, upstream_latest_season
 
+    if mode not in MODES:
+        raise ValueError('Choose routine, audit or rebuild refresh mode')
     year = upstream_latest_season() if season is None else season
     if type(year) is not int or year < 1999:
         raise ValueError('Provide an integer season from 1999 onward')
@@ -36,7 +41,7 @@ def plan_refresh(pointer, store, *, season=None, force=False, observe=None):
     moved = sorted(key for key, stamp in remote.items()
                    if stamp is not None and marks.get(f'{key}:{year}') != stamp)
     return dict(format_version=1, kind='native_refresh_plan', season=year,
-                changed=bool(moved) or force, forced=force, moved=moved,
+                changed=bool(moved) or force or mode != 'routine', forced=force, moved=moved, mode=mode,
                 observed_versions=remote, selection=selected, publication=publication,
                 validation_code_sha256=native.validation_revision())
 
@@ -45,6 +50,7 @@ def read_plan(path):
     value = json.loads(Path(path).read_bytes())
     if (type(value.get('format_version')) is not int or value['format_version'] != 1
             or value.get('kind') != 'native_refresh_plan' or type(value.get('season')) is not int
+            or value.get('mode', 'routine') not in MODES
             or value['season'] < 1999 or type(value.get('changed')) is not bool
             or value.get('validation_code_sha256') != native.validation_revision()):
         raise ValueError('Invalid or incompatible native refresh plan')

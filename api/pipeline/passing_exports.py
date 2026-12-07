@@ -7,7 +7,7 @@ import pandas as pd
 
 from pipeline.passing_dimensions import DIMENSIONS, RECEIVING_NAMES, context_split_values
 from pipeline.passing_down import COUNTS, _require, adapt_passing_partition
-from pipeline.passing_metrics import apply_passing_metrics, verify_passing_first_downs
+from pipeline.passing_metrics import PreparedPassingCredits, apply_passing_metrics, verify_passing_first_downs
 from pipeline.passing_preview import _csv, validated_passing_inputs, verified_passing_manifest
 from pipeline.passing_summary import prepare_passing_summary
 from pipeline.receiving_context_rules import POLICIES
@@ -82,6 +82,7 @@ def load_passing_season(output: Path, inputs, season: int, *, require_all=True) 
     context = context.merge(receiving_context[["game_id", "play_id", *extras]],
                             on=["game_id", "play_id"], how="outer", validate="one_to_one")
     whole = _csv(output, manifest, "whole.csv", season)
+    credits = PreparedPassingCredits(credits, context, season)
     rows, views, admission = {}, {}, None
     for dimension in dimensions:
         frames = {name: _csv(output, manifest, f"{name}-{dimension}.csv", season)

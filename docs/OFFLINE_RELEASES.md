@@ -25,8 +25,9 @@ seasonal outputs are reused; databases without reuse records rebuild all seasons
 Compaction rebuilds the closed candidate,
 retaining the existing file if rebuilding fails or does not reduce its size.
 Failures produce a warning; compaction needs space for a temporary second database.
-The combined flow checks the candidate and runs full source/statistical/API
-validation during release packaging.
+Release packaging checks the candidate against its sources, database rules and
+API responses. [Scheduled refreshes](NATIVE_REFRESH_AUTOMATION.md#configuration)
+can reuse previously verified seasonal source checks.
 The standalone `python -m jobs.prepare` command performs full validation by default.
 Its `--incremental-analytics` option enables the same seasonal reuse with native
 core and passing inputs; `--rebuild-all-analytics` forces every stored REG season

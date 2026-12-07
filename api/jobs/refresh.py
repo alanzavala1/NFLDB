@@ -301,14 +301,17 @@ def main(argv: list[str]) -> int:
         for name in ('source', 'candidate', 'release', 'core-inputs', 'passing-inputs'):
             parser.add_argument('--'+name, type=Path, required=True)
         parser.add_argument('--seasons', type=int, nargs='+', required=True)
+        parser.add_argument('--mode', choices=('routine', 'audit', 'rebuild'))
+        parser.add_argument('--previous-release', type=Path)
         args = parser.parse_args(argv[2:])
         from pipeline.refresh_release import prepare_refresh_release
         def observe(year):
             _release_assets.cache_clear()  # Re-read remote versions after the build.
             return native_remote_watermarks(year)
+        options = {} if args.mode is None else dict(mode=args.mode, previous_release=args.previous_release)
         prepare_refresh_release(args.source, args.candidate, args.release, args.seasons,
             core_inputs=args.core_inputs, passing_inputs=args.passing_inputs,
-            previous_watermarks=read_watermarks(str(args.watermarks)), observe=observe, log=_log)
+            previous_watermarks=read_watermarks(str(args.watermarks)), observe=observe, log=_log, **options)
         return 0
     if len(argv) < 2 or argv[1] not in ("check", "native-check", "ingest"):
         print(__doc__)

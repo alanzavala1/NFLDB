@@ -12,6 +12,7 @@ def main(argv=None):
     plan.add_argument('--pointer', required=True)
     plan.add_argument('--season', type=int)
     plan.add_argument('--force', action='store_true')
+    plan.add_argument('--mode', choices=('routine', 'audit', 'rebuild'), default='routine')
     plan.add_argument('--output', type=Path, required=True)
     prepare = commands.add_parser('prepare')
     for name in ('plan', 'download', 'workspace', 'rscript', 'r-library'):
@@ -23,7 +24,7 @@ def main(argv=None):
         if args.output.exists() or args.output.is_symlink():
             raise FileExistsError(args.output)
         from publication.gcs import GCloudStore
-        result = plan_refresh(args.pointer, GCloudStore(), season=args.season, force=args.force)
+        result = plan_refresh(args.pointer, GCloudStore(), season=args.season, force=args.force, mode=args.mode)
         write_record(args.output, result)
     else:
         from automation.native_refresh import prepare_refresh
