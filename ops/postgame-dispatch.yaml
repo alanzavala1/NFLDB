@@ -1,0 +1,34 @@
+main:
+  steps:
+    - readDispatchToken:
+        call: googleapis.secretmanager.v1.projects.secrets.versions.accessString
+        args:
+          secret_id: nfldb-postgame-dispatch-token
+        result: token
+    - requestRefresh:
+        try:
+          call: http.post
+          args:
+            url: https://api.github.com/repos/alanzavala1/NFLDB/actions/workflows/refresh-native.yml/dispatches
+            timeout: 20
+            headers:
+              Accept: application/vnd.github+json
+              Authorization: '${"Bearer " + token}'
+              X-GitHub-Api-Version: "2026-03-10"
+            body:
+              ref: main
+              inputs:
+                mode: routine
+                after_games: "true"
+          result: dispatch
+        except:
+          as: error
+          steps:
+            - reportDispatchFailure:
+                raise:
+                  message: GitHub rejected or failed to acknowledge the postgame dispatch
+                  status: '${map.get(error, "code")}'
+    - returnRun:
+        return:
+          run_id: '${dispatch.body.workflow_run_id}'
+          url: '${dispatch.body.html_url}'
