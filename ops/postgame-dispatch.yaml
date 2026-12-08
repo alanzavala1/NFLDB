@@ -14,6 +14,7 @@ main:
             headers:
               Accept: application/vnd.github+json
               Authorization: '${"Bearer " + token}'
+              User-Agent: NFLDB-postgame-scheduler
               X-GitHub-Api-Version: "2026-03-10"
             body:
               ref: main
@@ -28,6 +29,7 @@ main:
                 raise:
                   message: GitHub rejected or failed to acknowledge the postgame dispatch
                   status: '${map.get(error, "code")}'
+                  token_scope_denied: '${map.get(error, ["body", "message"]) == "Resource not accessible by personal access token"}'
     - returnRun:
         return:
           run_id: '${dispatch.body.workflow_run_id}'
