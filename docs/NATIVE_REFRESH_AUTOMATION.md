@@ -1,10 +1,10 @@
 # Scheduled data refresh
 
 The **Prepare native data release** workflow builds new data separately from the
-serving website. It is defined in `.github/workflows/refresh-native.yml` and
-scheduled for 09:00 UTC daily. During the season, it also checks after
-[nflverse's scheduled Sunday and prime-time batches](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html).
-GitHub can delay scheduled runs.
+serving website. GitHub Actions runs it daily at 09:00 UTC and performs the full
+audit on Thursdays. During the season, [Cloud Scheduler](../ops/README.md)
+starts extra checks after the usual nflverse Sunday and prime-time batches.
+Both schedules use the same GitHub workflow.
 
 ## Configuration
 
