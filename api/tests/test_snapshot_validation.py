@@ -1,6 +1,7 @@
 """Real analytics plus read-only HTTP validation, and deliberately corrupted data."""
 import asyncio
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -132,7 +133,8 @@ def test_two_point_attempt_does_not_make_low_volume_runner_eligible(prepared):
     assert validate_snapshot(conn)['played_seasons'] == [2024]
 
 
-def test_real_validation_command_reads_only_and_checks_http_responses(prepared):
+@pytest.mark.parametrize('compact', [False, True])
+def test_real_validation_command_reads_only_and_checks_http_responses(prepared, compact):
     conn, path = prepared
     # Include a historical and newest season, using the actual builders for
     # both seasonal tables and the global rating calibration.
@@ -143,11 +145,24 @@ def test_real_validation_command_reads_only_and_checks_http_responses(prepared):
         conn.execute(f'INSERT INTO {table} BY NAME SELECT * REPLACE ({replacements}) FROM {table}')
     from pipeline.analytics import prepare_analytics
     prepare_analytics([2023, 2024], log=lambda message: None)
+    if compact:
+        # Leave obsolete blocks like a refreshed release, so the smaller copy
+        # replaces the file and the HTTP validator exercises that replacement.
+        conn.execute('CREATE TABLE retired_refresh AS SELECT i, md5(i::VARCHAR) AS payload FROM range(100000) t(i)')
+        conn.execute('CHECKPOINT')
+        conn.execute('DROP TABLE retired_refresh')
+        conn.execute('CHECKPOINT')
     conn.close()
+    if compact:
+        from pipeline.compaction import compact_candidate
+        assert compact_candidate(path)['replaced']
     before = hashlib.sha256(path.read_bytes()).hexdigest()
     result = subprocess.run([sys.executable, '-m', 'jobs.validate', '--database', str(path)],
                             cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)['played_seasons'] == [2023, 2024]
+    assert 'Validate snapshot statistics' in result.stderr
+    assert 'Validate API responses' in result.stderr
     assert '/api/leaders?season=2024' in result.stdout
     assert '/api/leaders?season=2023' in result.stdout
     assert '/api/games/2024_01_BUF_MIA/ratings' in result.stdout

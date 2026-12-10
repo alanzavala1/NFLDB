@@ -127,13 +127,35 @@ def test_changed_validation_code_invalidates_a_previously_built_release(release_
 
 
 def test_reviewed_compatibility_is_limited_to_exact_code_revision():
-    from automation.validation_policy import EQUIVALENT_REVISIONS, compatible_revision
+    from automation.validation_policy import EQUIVALENT_REVISIONS, EVIDENCE_POLICY_REVISION, compatible_revision
 
-    assert releases.validation_revision() == 'f72611443cf21bba4fc9ecec485459304b10e6094c4997339747b4ac16ef7ef4'
+    assert releases.validation_revision() == EVIDENCE_POLICY_REVISION
     for revision, policy in EQUIVALENT_REVISIONS.items():
         assert compatible_revision(revision) == policy
         changed = ('1' if revision[0] == '0' else '0') + revision[1:]
         assert compatible_revision(changed) == changed
+
+
+@pytest.mark.parametrize('generation', ['pre-seasonal', 'seasonal'])
+def test_previous_releases_are_readable_without_allowing_old_readers_to_use_new_format(
+        release_case, monkeypatch, generation):
+    from automation.validation_policy import (
+        EVIDENCE_POLICY_REVISION, PRE_SEASONAL_POLICY_REVISION, SEASONAL_POLICY_REVISION,
+    )
+    target = build(release_case)
+    current = json.loads((target / 'release.json').read_bytes())
+    assert current['validation_code_sha256'] == EVIDENCE_POLICY_REVISION
+    previous = PRE_SEASONAL_POLICY_REVISION if generation == 'pre-seasonal' else SEASONAL_POLICY_REVISION
+    (target / 'release.json').write_text(json.dumps({**current, 'validation_code_sha256': previous}))
+    assert releases.verify_release(target)['validation_code_sha256'] == previous
+    monkeypatch.setattr(releases, 'validation_revision', lambda: 'unreviewed-reader')
+    with pytest.raises(releases.ReleaseError, match='manifest'):
+        releases.verify_release(target)
+    monkeypatch.setattr(releases, 'validation_revision', lambda: previous)
+    assert releases.verify_release(target)['validation_code_sha256'] == previous
+    (target / 'release.json').write_text(json.dumps(current))
+    with pytest.raises(releases.ReleaseError, match='manifest'):
+        releases.verify_release(target)
 
 
 def test_policy_changed_during_validation_cannot_create_a_release(release_case, monkeypatch):

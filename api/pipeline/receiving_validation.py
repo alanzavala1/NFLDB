@@ -58,7 +58,7 @@ def _rows(frame, columns):
     return frame.where(frame.notna(), None).to_dict(orient="records")
 
 
-def validate_receiving(conn, inputs, *, log=lambda message: None):
+def validate_receiving(conn, inputs, *, log=lambda message: None, reuse=None):
     """Replay every loaded REG season without changing the candidate or inputs.
 
     Shared acceptance code verifies exact captured plays/weekly data, admission,
@@ -83,9 +83,20 @@ def validate_receiving(conn, inputs, *, log=lambda message: None):
         _require(not extra, "receiving: split rows outside loaded regular seasons")
         report = {}
         for season in seasons:
+            saved = reuse.lookup('receiving', season) if reuse is not None else None
+            if saved is not None:
+                report[season] = saved
+                continue
             prepared = prepare_receiving(conn, season, inputs)
             for table, expected in receiving_records(prepared).items():
                 actual = _record(conn, table, season)
+                if table == PREPARATION_TABLE:
+                    version = actual.get('format_version')
+                    _require(type(version) is int and version in (1, 2),
+                             f'{table}[{season}]: unsupported preparation version')
+                    if version == 1:
+                        # Legacy records still bind the entire current collection.
+                        expected = {**expected, 'format_version': 1, 'core_revision': inputs.revision()}
                 _require(_json(actual) == _json(expected), f"{table}[{season}]: differs from bound source replay")
             actual = conn.execute("SELECT * FROM player_splits WHERE season=? AND category='receiving'", [season]).df()
             expected = pd.concat(list(prepared.exports.rows.values()), ignore_index=True)
@@ -104,6 +115,8 @@ def validate_receiving(conn, inputs, *, log=lambda message: None):
                                                 if value["coverage"]["status"] == "partial"],
                               "unavailable_views": [key for key, value in prepared.exports.dimensions.items()
                                                     if value["coverage"]["status"] == "unavailable"]}
+            if reuse is not None:
+                reuse.record('receiving', season, report[season])
             log(f"Receiving[{season}]: {len(actual):,} rows and all coverage/whole records match bound inputs")
         return {"status": "passed", "scope": "source-bound receiving validation only", "publication_ready": False,
                 "core_revision": inputs.revision(), "played_seasons": seasons, "seasons": report}

@@ -57,7 +57,7 @@ def test_native_build_bypasses_old_passing_sql_and_preserves_other_seasons(candi
     assert c.execute("SELECT yards FROM player_splits WHERE player_id='older'").fetchone()==(12,)
     assert c.execute("SELECT COUNT(*) FROM player_splits WHERE player_id='old'").fetchone()==(0,)
     record=json.loads(c.execute('SELECT record FROM passing_build_preparation').fetchone()[0])
-    assert len(record['dimensions'])==17 and record['passing_revision']==index.revision()
+    assert len(record['dimensions'])==17 and record['passing_revision']==index.season_revision(2024)
 
 
 def test_late_native_store_failure_rolls_back_every_category_and_metadata(candidate,monkeypatch):
@@ -120,6 +120,25 @@ def test_collection_cannot_be_rebound_after_loading(candidate):
     with pytest.raises(SourceError,match='completion changed'):index.load(2024,core)
 
 
+@pytest.mark.parametrize('legacy', [False, True])
+def test_preparation_version_preserves_its_source_binding(candidate, monkeypatch, legacy):
+    c, core, index, _ = candidate
+    build(c, core, index)
+    c.execute("DELETE FROM player_splits WHERE season=1998")
+    if legacy:
+        record = json.loads(c.execute('SELECT record FROM passing_build_preparation').fetchone()[0])
+        record.update(format_version=1, core_revision=core.revision(), passing_revision=index.revision())
+        c.execute('UPDATE passing_build_preparation SET record=?', [json.dumps(record)])
+    assert validate_passing(c, core, index)['status'] == 'passed'
+    monkeypatch.setattr(core, 'revision', lambda: 'new core collection')
+    monkeypatch.setattr(index, 'revision', lambda: 'new passing collection')
+    if legacy:
+        with pytest.raises(SnapshotValidationError, match='differs from bound source replay'):
+            validate_passing(c, core, index)
+    else:
+        assert validate_passing(c, core, index)['status'] == 'passed'
+
+
 @pytest.mark.parametrize('fault',['index','policy','duplicate'])
 def test_collection_rejects_changed_policy_and_ambiguous_seasons(candidate,fault):
     _,core,index,path=candidate
@@ -140,7 +159,8 @@ def test_main_gate_requires_matching_native_records_and_inputs_before_schema_che
         validate_snapshot(c,receiving_inputs=core)
 
 
-def test_candidate_wrapper_forwards_passing_inputs_to_worker_and_validation(tmp_path,monkeypatch):
+@pytest.mark.parametrize('incremental', [False, True])
+def test_candidate_wrapper_forwards_passing_inputs_to_worker_and_validation(tmp_path,monkeypatch,incremental):
     from pipeline import snapshots
     source=tmp_path/'source.duckdb'
     with duckdb.connect(str(source)) as c:c.execute('CREATE TABLE example AS SELECT 1 AS value')
@@ -149,23 +169,27 @@ def test_candidate_wrapper_forwards_passing_inputs_to_worker_and_validation(tmp_
     monkeypatch.setattr(snapshots,'validate_preparation',lambda *args:None)
     monkeypatch.setattr(snapshots,'_run_validation',lambda *args,**kwargs:calls.append(('validate',kwargs)))
     core,passing=tmp_path/'core',tmp_path/'passing'
-    snapshots.prepare_candidate(source,tmp_path/'candidate.duckdb',[2024],core_inputs=core,passing_inputs=passing,log=lambda _:None)
-    assert calls==[('worker',dict(core_inputs=core.resolve(),passing_inputs=passing.resolve())),
+    snapshots.prepare_candidate(source,tmp_path/'candidate.duckdb',[2024],core_inputs=core,passing_inputs=passing,
+                                incremental_analytics=incremental,log=lambda _:None)
+    options = {'incremental_analytics': True} if incremental else {}
+    assert calls==[('worker',dict(core_inputs=core.resolve(),passing_inputs=passing.resolve(),**options)),
                    ('validate',dict(core_inputs=core.resolve(),passing_inputs=passing.resolve()))]
     with pytest.raises(ValueError,match='captured core'):
         snapshots.prepare_candidate(source,tmp_path/'rejected.duckdb',[2024],passing_inputs=passing)
     assert not (tmp_path/'rejected.duckdb').exists()
 
 
-def test_passing_cli_arguments_reach_the_isolated_worker_and_readonly_validator(tmp_path,monkeypatch):
+@pytest.mark.parametrize('incremental', [False, True])
+def test_passing_cli_arguments_reach_the_isolated_worker_and_readonly_validator(tmp_path,monkeypatch,incremental):
     from pipeline import snapshots
     calls=[]
     monkeypatch.setattr(snapshots,'_run_job',lambda *args,**kwargs:calls.append((args,kwargs)))
     candidate,core,passing=(tmp_path/name for name in ('candidate','core','passing'))
-    snapshots._run_worker(candidate,[2024],core_inputs=core,passing_inputs=passing)
+    snapshots._run_worker(candidate,[2024],core_inputs=core,passing_inputs=passing,incremental_analytics=incremental)
     snapshots._run_validation(candidate,core_inputs=core,passing_inputs=passing)
     assert calls==[
-        ((candidate,'jobs.prepare_worker',['--seasons','2024','--core-inputs',str(core),'--passing-inputs',str(passing)]),{}),
+        ((candidate,'jobs.prepare_worker',['--seasons','2024','--core-inputs',str(core),
+            *(['--incremental-analytics'] if incremental else []),'--passing-inputs',str(passing)]),{}),
         ((candidate,'jobs.validate',['--database',str(candidate),'--core-inputs',str(core),'--passing-inputs',str(passing)]),{'read_only':True})]
 
 

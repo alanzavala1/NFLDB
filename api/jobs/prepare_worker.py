@@ -4,12 +4,13 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import subprocess
 
 from automation.timing import stage_timer
 
 
 def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inputs: Path | None = None,
-            rebuild_all_analytics=False) -> None:
+            rebuild_all_analytics=False, incremental_analytics=False) -> None:
     # Never allow an internal worker invocation to fall back to the serving DB.
     path = os.environ.get('NFL_DB_PATH')
     if not path or not Path(path).is_absolute() or not Path(path).is_file():
@@ -32,6 +33,8 @@ def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inpu
                 options['passing_inputs'] = PassingInputs(passing_inputs)
         if rebuild_all_analytics:
             options['rebuild_all_analytics'] = True
+        if incremental_analytics:
+            options['incremental_analytics'] = True
         with database.write_lock:
             with stage_timer('Ingest sources and build derived analytics'):
                 outcomes = run_ingest(seasons, log=lambda message: print(message, flush=True), **options)
@@ -55,6 +58,22 @@ def prepare(seasons: list[int], *, core_inputs: Path | None = None, passing_inpu
                 conn.execute('CHECKPOINT')
     finally:
         database.close_connection()
+    # All ingestion/index writers have closed. Validation in the parent process
+    # will inspect the resulting candidate even if this optional optimization fails.
+    from pipeline.compaction import compact_candidate
+
+    try:
+        with stage_timer('Compact prepared database'):
+            result = compact_candidate(Path(path))
+            print('Candidate storage: ' + json.dumps(result, sort_keys=True), flush=True)
+    except subprocess.TimeoutExpired:
+        print('WARNING: Candidate compaction reached its five-minute copy limit; '
+              'continuing with the existing candidate. Normal validation is still required.', flush=True)
+    except Exception as error:
+        # The compactor preserves the candidate on copy/replacement failure.
+        # Cancellation still propagates; validation failures are never caught here.
+        print(f'WARNING: Candidate compaction failed ({error}); continuing with the '
+              'existing candidate. Normal validation is still required.', flush=True)
 
 
 def main() -> None:
@@ -63,9 +82,10 @@ def main() -> None:
     parser.add_argument('--core-inputs', type=Path)
     parser.add_argument('--passing-inputs', type=Path)
     parser.add_argument('--rebuild-all-analytics', action='store_true')
+    parser.add_argument('--incremental-analytics', action='store_true')
     args = parser.parse_args()
     prepare(args.seasons, core_inputs=args.core_inputs, passing_inputs=args.passing_inputs,
-            rebuild_all_analytics=args.rebuild_all_analytics)
+            rebuild_all_analytics=args.rebuild_all_analytics, incremental_analytics=args.incremental_analytics)
 
 
 if __name__ == '__main__':

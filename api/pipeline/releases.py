@@ -46,9 +46,18 @@ def _json(path, value):
         os.fsync(stream.fileno())
 
 
-def _validate(database, core_inputs, passing_inputs):
+def _validate(database, core_inputs, passing_inputs, *, record_evidence=False,
+              previous_release=None, forced=(), full_replay=False):
     command = [sys.executable, '-m', 'jobs.validate', '--database', str(database),
                '--core-inputs', str(core_inputs), '--passing-inputs', str(passing_inputs)]
+    if record_evidence:
+        command.append('--record-evidence')
+    if previous_release is not None:
+        command.extend(['--previous-release', str(previous_release)])
+    if forced:
+        command.extend(['--force-replay', *(str(year) for year in forced)])
+    if full_replay:
+        command.append('--full-replay')
     env = dict(os.environ, NFL_DB_PATH=str(database), NFL_DB_READ_ONLY='1')
     result = subprocess.run(command, cwd=Path(__file__).resolve().parents[1], env=env,
                             stdout=subprocess.PIPE, text=True, check=True)
@@ -69,7 +78,8 @@ def _marks(value):
         raise ReleaseError('Watermarks must contain acknowledged string stamps')
 
 
-def create_release(database, output, *, core_inputs, passing_inputs, watermarks=None):
+def create_release(database, output, *, core_inputs, passing_inputs, watermarks=None,
+                   record_evidence=False, previous_release=None, forced=(), full_replay=False):
     """Validate under a read lock, copy, hash and write completion marker last.
 
     Existing paths are never overwritten. A failed build has no completion
@@ -89,7 +99,11 @@ def create_release(database, output, *, core_inputs, passing_inputs, watermarks=
             raise ReleaseError('Release input has a pending WAL')
         before = digest(database)
         policy = validation_revision()
-        report = _validate(database, core_inputs, passing_inputs)
+        options = {}
+        if record_evidence or previous_release is not None or forced or full_replay:
+            options = dict(record_evidence=record_evidence, previous_release=previous_release,
+                           forced=forced, full_replay=full_replay)
+        report = _validate(database, core_inputs, passing_inputs, **options)
         _report(report)
         if digest(database) != before or validation_revision() != policy:
             raise ReleaseError('Database or validation policy changed during validation')
@@ -120,6 +134,7 @@ def create_release(database, output, *, core_inputs, passing_inputs, watermarks=
 
 
 def verify_release(directory):
+    from automation.validation_policy import can_read_revision
     directory = Path(directory).resolve()
     try:
         marker = directory / 'release.json'
@@ -128,7 +143,7 @@ def verify_release(directory):
         manifest = json.loads(marker.read_bytes())
         if (type(manifest.get('format_version')) is not int or manifest['format_version'] != 1
                 or manifest.get('kind') != 'native_nfl_release' or set(manifest['files']) != set(FILES)
-                or manifest.get('validation_code_sha256') != validation_revision()):
+                or not can_read_revision(manifest.get('validation_code_sha256'), validation_revision())):
             raise ReleaseError('Invalid release manifest')
         for name in FILES:
             path, record = directory / name, manifest['files'][name]
@@ -142,3 +157,13 @@ def verify_release(directory):
         return manifest
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ReleaseError('Incomplete or invalid release bundle') from error
+
+
+def verified_report(directory):
+    """Read the exact report covered by an intact release's completion marker."""
+    directory = Path(directory)
+    manifest = verify_release(directory)
+    raw = (directory/'validation.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != manifest['files']['validation.json']['sha256']:
+        raise ReleaseError('Previous validation report changed after release verification')
+    return json.loads(raw)

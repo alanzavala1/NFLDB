@@ -32,7 +32,7 @@ def sources(bundle,tmp_path,monkeypatch):
         calls.append((paths,core))
         output.mkdir()
         return SimpleNamespace(directory=output,seasons=core.seasons,revision=lambda:'validated passing fixture')
-    monkeypatch.setattr(refresh_inputs,'assemble_passing_inputs',assemble)
+    monkeypatch.setattr(refresh_inputs,'bind_passing_inputs',assemble)
     return base,passing,fresh,fresh_export,old_exports,calls
 
 
@@ -94,7 +94,7 @@ def test_late_passing_failure_cannot_complete_a_pair(sources,tmp_path,monkeypatc
     base,passing,fresh,export,_,_ = sources
     original = file_sha256(base.directory/'run.json')
     def fail(*args,**options):raise ValueError('passing source mismatch')
-    monkeypatch.setattr(refresh_inputs,'assemble_passing_inputs',fail)
+    monkeypatch.setattr(refresh_inputs,'bind_passing_inputs',fail)
     with pytest.raises(ValueError,match='source mismatch'):
         refresh_inputs.replace_input_seasons(base.directory,passing,fresh,[export],tmp_path/'combined')
     assert not (tmp_path/'combined/inputs.json').exists()

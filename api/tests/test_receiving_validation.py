@@ -36,6 +36,22 @@ def change_record(conn, table, edit):
     conn.execute(f'UPDATE {table} SET record=?', [json.dumps(record)])
 
 
+def test_season_bound_preparation_survives_a_new_collection_identity(receiving_case, monkeypatch):
+    conn, inputs = receiving_case()
+    monkeypatch.setattr(inputs, 'revision', lambda: 'new collection containing the same season capture')
+    assert validate_receiving(conn, inputs)['status'] == 'passed'
+
+
+def test_legacy_preparation_keeps_its_exact_collection_binding(receiving_case, monkeypatch):
+    conn, inputs = receiving_case()
+    change_record(conn, PREPARATION_TABLE, lambda record: record.update(
+        format_version=1, core_revision=inputs.revision()))
+    assert validate_receiving(conn, inputs)['status'] == 'passed'
+    monkeypatch.setattr(inputs, 'revision', lambda: 'different collection')
+    with pytest.raises(SnapshotValidationError, match='differs from bound source replay'):
+        validate_receiving(conn, inputs)
+
+
 @pytest.mark.parametrize('year,fault', [
     (1999, None), (2004, None), (2006, None), (2009, 'missing_air'), (2024, None), (2026, None),
     (2024, 'partial_context'), (2024, 'unavailable_context'), (2024, 'charting_gap'),

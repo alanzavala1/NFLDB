@@ -32,6 +32,9 @@ class CapturedInputs:
     def revision(self):
         return 'deterministic captured-input control'
 
+    def season_revision(self, season):
+        return f'season {season}; receiving SHA256 {self.manifest_sha}'
+
 
 @pytest.fixture
 def build_case(tmp_path, fake_export, monkeypatch):

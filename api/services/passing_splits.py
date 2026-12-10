@@ -64,7 +64,7 @@ _COUNTS = {"att": "attempts", "cmp": "completions", "yards": "passing_yards", "t
 
 def _season(year, player, rows, report, game_coverage):
     summary = report["summary"]
-    if report["season"] != year or report["format_version"] != 1 or summary["format_version"] != 1:
+    if report["season"] != year or report["format_version"] not in (1, 2) or summary["format_version"] != 1:
         raise PassingDataError("Unsupported prepared passing season")
     whole = [row for row in summary["rows"] if row["player_id"] == player]
     if len(whole) != 1 or whole[0]["season"] != year:

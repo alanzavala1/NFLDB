@@ -1,0 +1,7 @@
+{
+  "timeZone": "Etc/UTC",
+  "jobs": {
+    "nfldb-postgame-sunday": "23,53 22 * 1,2,9-12 0",
+    "nfldb-postgame-evening": "23,53 0,5,6 * 1,2,9-12 1,2,5"
+  }
+}

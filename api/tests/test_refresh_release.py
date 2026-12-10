@@ -24,7 +24,8 @@ def test_isolated_prepare_full_rebuild_and_stable_vendor_marks_are_bundled_toget
         return {**core_versions,'pbp':'today', 'weekly':'today', 'snaps':'today', 'pfr_pass':'first' if len(observed)==1 else 'second'}
     def prepare(given_source, given_candidate, seasons, **options):
         assert given_source == source and given_candidate == candidate and seasons == [2026]
-        assert options['rebuild_all_analytics'] is True
+        assert options['incremental_analytics'] is True
+        assert not options.get('rebuild_all_analytics')
         assert options['validate'] is False
         assert options['core_inputs'] == tmp_path/'core' and options['passing_inputs'] == tmp_path/'passing'
         outcomes = []

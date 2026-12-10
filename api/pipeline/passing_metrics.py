@@ -55,6 +55,22 @@ def _credit_counts(credits, context, season):
     return selected.groupby(KEYS, as_index=False)[list(COUNTS)].sum()
 
 
+class PreparedPassingCredits:
+    """Validated counts for one season/play population, shared within its replay."""
+
+    def __init__(self, credits, context, season):
+        self._season = season
+        self._keys = context[["game_id", "play_id"]].copy(deep=True)
+        self._counts = _credit_counts(credits, context, season)
+
+    def counts_for(self, context, season):
+        _require(season == self._season
+                 and context[["game_id", "play_id"]].equals(self._keys),
+                 season, "prepared passing credits use a different season or play population")
+        # A caller cannot change the counts subsequently consumed by another view.
+        return self._counts.copy(deep=True)
+
+
 def verify_passing_first_downs(frames, weekly, season):
     """Validate the native count against captured weekly data and partitions."""
     totals = {}
@@ -104,7 +120,8 @@ def apply_passing_metrics(rows, source, context, credits, season, *, dimension="
     # particular context view can classify them. No new R export is required.
     p["split_value"] = "all" if dimension == "overall" else context_split_values(p, dimension, season)
     allowed = ("all",) if dimension == "overall" else DIMENSIONS[dimension]
-    native = _credit_counts(credits, p, season)
+    native = (credits.counts_for(p, season) if isinstance(credits, PreparedPassingCredits)
+              else _credit_counts(credits, p, season))
     # This independently checks that the exported detailed-credit projection
     # produces every native Down count, before low-volume players are removed.
     located = native.merge(p[["game_id", "play_id", "split_value"]], on=["game_id", "play_id"], validate="many_to_one")
