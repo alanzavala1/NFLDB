@@ -7,6 +7,11 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Share player comparison reads with the desktop worker, import numpy only
+    # for offline preparation and break WPA leader ties by player ID; validated
+    # values, admission rules and the release format are unchanged.
+    '7e09946a1a3924d76409f5ac8b2c286ac20c5bfd6de1065384d78fa0732d82b4':
+        'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf',
     # Share validated credit preparation within one replay; every view's source,
     # statistical and release checks and all stored formats remain unchanged.
     '68776548886b3ad675b61a8383fce7697d424e138f0b73de7d6f53d999439852':
