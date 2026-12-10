@@ -5,11 +5,9 @@ from schemas.players import PlayerProfile, PlayerSplit, DefensiveSplit
 from schemas.receiving import PlayerReceivingSplits
 from schemas.passing import PlayerPassingSplits
 from services.passing_splits import PassingDataError, read_player_passing
+from services.player_comparisons import read_player_comparables, read_player_splits
 from services.player_profile import get_player_profile
-from services.receiving_coverage import mask_receiving_fields, targets_unavailable
 from services.receiving_splits import ReceivingDataError, read_player_receiving
-import comparables_builder
-import splits_builder
 import def_splits_builder
 
 router = APIRouter()
@@ -25,17 +23,12 @@ def get_player(player_id: str):
 
 @router.get("/players/{player_id}/comparables", response_model=list[PlayerComparable])
 def get_player_comparables(player_id: str, n: int = Query(default=8, ge=1, le=20)):
-    rows = comparables_builder.read(player_id, n)
-    # A career range touching a gap cannot claim a complete career target total.
-    return [dict(row, targets=None) if targets_unavailable(range(row["first_season"], row["last_season"] + 1))
-            else row for row in rows]
+    return read_player_comparables(player_id, n)
 
 
 @router.get("/players/{player_id}/splits", response_model=list[PlayerSplit])
 def get_player_splits(player_id: str):
-    rows = splits_builder.read(player_id)
-    return [mask_receiving_fields(row, row["season"], split=True) if row["category"] == "receiving"
-            else row for row in rows]
+    return read_player_splits(player_id)
 
 
 @router.get("/players/{player_id}/def-splits", response_model=list[DefensiveSplit])

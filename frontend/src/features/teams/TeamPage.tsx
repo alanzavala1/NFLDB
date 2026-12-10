@@ -4,6 +4,7 @@ import { seasonsQueryOptions } from '../../api/seasons'
 import { loadedSeasons, selectedSeason } from '../../utils/seasons'
 import { useState } from 'react'
 import { teamQueryOptions } from '../../api/teams'
+import { isDesktop } from '../../desktop/environment'
 import Nav from '../../components/Nav'
 import { QueryLoading, QueryFailure } from '../../components/QueryFeedback'
 import { computeRecord } from './selectors'
@@ -23,9 +24,10 @@ export default function TeamPage() {
   const season = selectedSeason(searchParams.get('season'), availableYears)
   const visibleYears = availableYears.filter((year, index) => index < INITIAL_SEASONS || expandedYears.includes(year) || year === season)
   const nextYear = availableYears.find(year => !visibleYears.includes(year))
-  const profileQueries = useQueries({ queries: season === null ? [] : visibleYears.map(year => teamQueryOptions(teamAbbrev, year)) })
+  const queriedYears = isDesktop && season !== null ? [season, ...visibleYears.filter(year => year !== season)] : visibleYears
+  const profileQueries = useQueries({ queries: season === null ? [] : queriedYears.map(year => teamQueryOptions(teamAbbrev, year)) })
   const profiles = profileQueries.flatMap(query => query.data ? [query.data] : [])
-  const activeQuery = season === null ? undefined : profileQueries[visibleYears.indexOf(season)]
+  const activeQuery = season === null ? undefined : profileQueries[queriedYears.indexOf(season)]
   const activeProfile = activeQuery?.data
 
   function setSeasonParam(year: number) {
@@ -52,7 +54,7 @@ export default function TeamPage() {
       <div className="max-w-6xl mx-auto px-4 py-8">
         <QueryFailure resource="available seasons" error={seasonsQuery.error} hasData onRetry={() => void seasonsQuery.refetch()} />
         {profileQueries.map((query, index) => (
-          <QueryFailure key={visibleYears[index]} resource={`${visibleYears[index]} team profile`} error={query.error}
+          <QueryFailure key={queriedYears[index]} resource={`${queriedYears[index]} team profile`} error={query.error}
             hasData={query.data !== undefined} onRetry={() => void query.refetch()} />
         ))}
         <Card title={teamName(teamAbbrev)} className="mb-8"><div className="flex items-center gap-5 border-t border-surface-line p-5">

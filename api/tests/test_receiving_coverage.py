@@ -87,12 +87,12 @@ def test_mixed_career_profile_never_returns_a_partial_target_total(client, histo
 
 
 def test_receiving_splits_mask_target_counts_and_rates_without_touching_other_categories(client, monkeypatch):
-    import routers.players
+    from services import player_comparisons
     rows = [{"season": s, "category": category, "split_dim": "down", "split_value": "1", "sort_order": 1,
              "att": 52, "cmp": 4, "yards": -3, "td": 1, "interceptions": 0, "air_yards": 10,
              "yac": 2, "first_downs": 1, "epa": 1.5, "success_pct": 100, "cpoe": None}
             for s, category in [(2004, "receiving"), (2009, "receiving"), (2004, "passing"), (2004, "rushing")]]
-    monkeypatch.setattr(routers.players.splits_builder, "read", lambda _: rows)
+    monkeypatch.setattr(player_comparisons.splits_builder, "read", lambda _: rows)
     response = client.get("/api/players/test-player/splits")
     assert response.status_code == 200
     masked, *unchanged = response.json()
@@ -162,14 +162,14 @@ def test_assistant_compact_career_line_does_not_sum_only_known_targets():
 
 
 def test_comparable_display_withholds_targets_for_career_ranges_touching_the_gap(client, monkeypatch):
-    import routers.players
+    from services import player_comparisons
     row = {"player_id": "old", "player_name": "Historical receiver", "position": "WR",
            "team": "BUF", "headshot_url": None, "similarity": 80, "games": 50,
            "first_season": 2002, "last_season": 2009, "pass_yards": 0, "pass_tds": 0,
            "rush_yards": 0, "rush_tds": 0, "carries": 0, "rec_yards": 500, "rec_tds": 4,
            "targets": 90, "att": 0, "cmp": 0, "ints": 0}
     modern = dict(row, player_id="modern", first_season=2009, last_season=2010, targets=0)
-    monkeypatch.setattr(routers.players.comparables_builder, "read", lambda *_: [row, modern])
+    monkeypatch.setattr(player_comparisons.comparables_builder, "read", lambda *_: [row, modern])
     response = client.get("/api/players/test-player/comparables")
     assert response.status_code == 200
     old, new = response.json()

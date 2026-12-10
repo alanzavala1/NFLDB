@@ -18,17 +18,8 @@ test('shared web pages, hash navigation and account bridge work inside Electron'
       net.fetch = async (input, options) => {
         const url = new URL(typeof input === 'string' ? input : input.url);
         if (url.origin !== 'https://nfl-db.cloud.run') return original(input, options);
-        const game = { game_id: '2023_01_BUF_MIA', season: 2023, week: 1, game_type: 'REG',
-          gameday: '2023-09-10', gametime: '13:00', away_team: 'BUF', home_team: 'MIA',
-          away_score: 24, home_score: 17, away_qb_name: null, home_qb_name: null,
-          spread_line: null, total_line: null, roof: null, surface: null, temp: null,
-          wind: null, stadium: null, overtime: null, div_game: 1 };
         const responses: Record<string, unknown> = {
-          '/api/seasons': [{ season: 2023, status: 'loaded' }],
-          '/api/schedule': [{ week: 1, games: [game] }],
           '/api/live/scoreboard': { games: [], source: 'schedule', poll_after: null, fetched_at: '2023-09-11T12:00:00Z' },
-          '/api/standings': [], '/api/leaders': [], '/api/power-rankings': [],
-          '/api/search': [{ type: 'team', id: 'BUF', name: 'Buffalo Bills', position: null, team: 'BUF', headshot_url: null }],
         };
         return url.pathname in responses ? Response.json(responses[url.pathname])
           : Response.json({ detail: 'Unexpected test request' }, { status: 404 });
@@ -43,24 +34,21 @@ test('shared web pages, hash navigation and account bridge work inside Electron'
     await expect(page.getByRole('navigation')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Scores', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ask NFLDB', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Gamebook', exact: true })).toHaveAttribute('href', '#/games/2023_01_BUF_MIA');
+    await expect(page.getByText(/Place a verified NFLDB release/)).toBeVisible();
     expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(14, 13, 21)');
     await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].showInactive());
     await page.screenshot({ path: info.outputPath('scores-desktop.png'), fullPage: true });
 
     await page.getByRole('link', { name: 'Standings', exact: true }).click();
     await expect(page).toHaveURL(/#\/standings$/);
-    await expect(page.getByText('No standings data for 2023.')).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole('combobox', { name: 'Season' })).toHaveValue('2023');
     await page.getByRole('link', { name: 'Leaders', exact: true }).click();
     await expect(page).toHaveURL(/#\/leaders$/);
     await page.getByRole('link', { name: 'Splits', exact: true }).click();
-    await expect(page.getByText('Compare anyone, in any situation', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/#\/splits$/);
     await page.getByRole('button', { name: /Search/ }).click();
     const search = page.getByRole('dialog', { name: 'Search players or teams' });
     await search.getByRole('textbox').fill('BUF');
-    await expect(search.getByText('Buffalo Bills', { exact: true })).toBeVisible();
+    await expect(search.getByText(/Place a verified NFLDB release/)).toBeVisible();
     await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Account', exact: true }).click();

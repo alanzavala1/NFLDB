@@ -2,7 +2,9 @@ import { queryOptions } from '@tanstack/react-query'
 import { client, requireData } from './client'
 
 export async function fetchSchedule(season: number, signal?: AbortSignal) {
-  const { data } = await client.GET('/api/schedule', { params: { query: { season } }, signal })
+  const { data } = await client.GET('/api/schedule', {
+    params: { query: { season } }, signal,
+  })
   return requireData(data)
 }
 

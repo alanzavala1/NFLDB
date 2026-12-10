@@ -7,6 +7,7 @@ import { Accounts } from './accounts.js';
 import type { DesktopState } from './contracts.js';
 import { DesktopError, publicError } from './errors.js';
 import { runFixture } from './fixture.js';
+import { LocalData } from './local-data.js';
 import { APP_URL, CSP, rendererFile, trustedDocument } from './protocol.js';
 import { Provider, USAGE_URL } from './provider.js';
 import { SecureStore } from './secure-store.js';
@@ -16,10 +17,16 @@ const directory = dirname(fileURLToPath(import.meta.url));
 const renderer = join(directory, 'renderer');
 app.setName('NFLDB');
 app.setAppUserModelId('org.nfldb.desktop');
-const dataDirectory = !app.isPackaged && process.env.NFLDB_DESKTOP_DATA_DIR
-  ? resolve(process.env.NFLDB_DESKTOP_DATA_DIR) : join(app.getPath('appData'), 'NFLDB Desktop');
+const developmentDataDirectory = app.isPackaged ? undefined : process.env.NFLDB_DESKTOP_DATA_DIR;
+const dataDirectory = app.commandLine.getSwitchValue('user-data-dir')
+  ? app.getPath('userData')
+  : resolve(developmentDataDirectory || join(app.getPath('appData'), 'NFLDB Desktop'));
 mkdirSync(dataDirectory, { recursive: true, mode: 0o700 });
 app.setPath('userData', dataDirectory);
+const localData = new LocalData(
+  app.isPackaged ? join(process.resourcesPath, 'nfldb-standings') : join(app.getAppPath(), '../runtime/dist/nfldb-standings'),
+  join(dataDirectory, 'release'),
+);
 protocol.registerSchemesAsPrivileged([{ scheme: 'nfldb', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 let window: BrowserWindow | undefined;
@@ -110,7 +117,9 @@ async function start() {
   });
   await accountView();
   protocol.handle('nfldb', async request => {
-    if (new URL(request.url).pathname.startsWith('/api/')) return serveApi(request, net.fetch);
+    const path = new URL(request.url).pathname;
+    if (path === '/api/live/scoreboard') return serveApi(request, net.fetch);
+    if (path.startsWith('/api/')) return localData.serve(request);
     const file = rendererFile(renderer, request.url, request.method);
     if (!file) return new Response('Not found', { status: 404 });
     try {
@@ -158,4 +167,4 @@ else {
   });
 }
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { accounts?.cancel(); catalog?.abort(); fixture?.abort(); });
+app.on('before-quit', () => { accounts?.cancel(); catalog?.abort(); fixture?.abort(); localData.close(); });

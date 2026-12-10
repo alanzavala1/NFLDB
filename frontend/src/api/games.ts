@@ -1,5 +1,10 @@
 import { queryOptions } from '@tanstack/react-query'
-import { client, requireData } from './client'
+import { isDesktop } from '../desktop/environment'
+import { ApiError, client, requireData } from './client'
+
+const localQueryOptions = isDesktop ? {
+  retry: (attempt: number, error: Error) => !isGameMissing(error) && attempt < 1,
+} : {}
 
 export async function fetchGame(gameId: string, signal?: AbortSignal) {
   const { data } = await client.GET('/api/games/{game_id}', {
@@ -32,7 +37,12 @@ export function gameQueryOptions(gameId: string | undefined) {
     queryKey: ['game', gameId] as const,
     queryFn: ({ signal }) => fetchGame(requireGame(gameId), signal),
     enabled: !!gameId,
+    ...localQueryOptions,
   })
+}
+
+export function isGameMissing(error: unknown) {
+  return error instanceof ApiError && error.status === 404
 }
 
 export function gameLineupQueryOptions(gameId: string | undefined) {
@@ -40,6 +50,7 @@ export function gameLineupQueryOptions(gameId: string | undefined) {
     queryKey: ['game-lineup', gameId] as const,
     queryFn: ({ signal }) => fetchGameLineup(requireGame(gameId), signal),
     enabled: !!gameId,
+    ...localQueryOptions,
   })
 }
 
@@ -51,5 +62,6 @@ export function playerChartQueryOptions(gameId: string | undefined, playerId: st
       return fetchPlayerChart(requireGame(gameId), playerId, signal)
     },
     enabled: !!gameId && !!playerId,
+    ...localQueryOptions,
   })
 }

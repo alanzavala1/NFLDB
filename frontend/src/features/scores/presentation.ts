@@ -1,4 +1,5 @@
-import type { Game } from '../../types'
+import { isDesktop } from '../../desktop/environment'
+import type { Game, LiveGameOut } from '../../types'
 
 const GAME_TYPE_LABELS: Record<string, string> = { WC: 'Wild Card', DIV: 'Divisional', CON: 'Conference', SB: 'Super Bowl' }
 
@@ -53,6 +54,12 @@ export function formatMonthDay(gameday: string | null) {
 
 export function isFinished(game: Game) {
   return game.away_score !== null && game.home_score !== null
+}
+
+export function withLiveFinal(game: Game, live: LiveGameOut | null): Game {
+  if (!isDesktop || isFinished(game) || live?.state !== 'post' ||
+      live.away_score === null || live.home_score === null) return game
+  return { ...game, away_score: live.away_score, home_score: live.home_score }
 }
 
 export function primetimeBadge(gameday: string | null, gametime: string | null): string | null {

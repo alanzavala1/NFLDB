@@ -5,6 +5,22 @@ on:
     paths:
       - desktop/app/**
       - desktop/runtime/**
+      - api/config.py
+      - api/comparables_builder.py
+      - api/database.py
+      - api/data_errors.py
+      - api/def_splits_builder.py
+      - api/game_ratings_builder.py
+      - api/ol_grades_builder.py
+      - api/power_rankings_builder.py
+      - api/splits_builder.py
+      - api/splits_core.py
+      - api/team_analytics_builder.py
+      - api/team_splits_builder.py
+      - api/sql_helpers.py
+      - api/team_definitions.py
+      - api/schemas/**
+      - api/services/**
       - frontend/**
       - .github/workflows/desktop-app.yml
   push:
@@ -12,6 +28,22 @@ on:
     paths:
       - desktop/app/**
       - desktop/runtime/**
+      - api/config.py
+      - api/comparables_builder.py
+      - api/database.py
+      - api/data_errors.py
+      - api/def_splits_builder.py
+      - api/game_ratings_builder.py
+      - api/ol_grades_builder.py
+      - api/power_rankings_builder.py
+      - api/splits_builder.py
+      - api/splits_core.py
+      - api/team_analytics_builder.py
+      - api/team_splits_builder.py
+      - api/sql_helpers.py
+      - api/team_definitions.py
+      - api/schemas/**
+      - api/services/**
       - frontend/**
       - .github/workflows/desktop-app.yml
   workflow_dispatch:
@@ -49,6 +81,8 @@ jobs:
           uv run --locked --group build pyinstaller runtime.spec --clean --noconfirm
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run --locked --group build python verify_bundle.py dist/nfldb-runtime-check --architecture x86_64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked --group build pyinstaller standings.spec --clean --noconfirm
       - name: Install desktop dependencies
         working-directory: desktop/app
         run: npm ci
@@ -58,11 +92,14 @@ jobs:
       - name: Check account and credential handling
         working-directory: desktop/app
         run: npm test
-      - name: Check the desktop window and bundled data query
+      - name: Package the Windows app and check offline data
         working-directory: desktop/app
         run: |
           $env:NFLDB_DESKTOP_RUNTIME = (Resolve-Path ../runtime/dist/nfldb-runtime-check).Path
-          npm run test:desktop
+          npm run package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:NFLDB_DESKTOP_TEST_EXECUTABLE = (Resolve-Path ./out/NFLDB-win32-x64/NFLDB.exe).Path
+          npm exec -- playwright test
       - name: Preserve failed desktop test evidence
         if: failure()
         uses: actions/upload-artifact@v4

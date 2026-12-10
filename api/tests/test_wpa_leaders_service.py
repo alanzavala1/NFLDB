@@ -100,10 +100,12 @@ def test_each_wpa_list_sorts_descending_and_stops_at_30(wpa_data, category):
     _, add = wpa_data
     threshold = CATEGORIES[category][2]
     for i in range(35):
-        add(category, f'cap-{i:02}', threshold, metric=i + 1)
+        add(category, f'cap-{i:02}', threshold, metric=10 + i // 6)
     rows = wpa_leaders.get_wpa_leaders(2024)[category]
     assert len(rows) == 30
-    assert [row['player_id'] for row in rows] == [f'cap-{i:02}' for i in range(34, 4, -1)]
+    assert [row['player_id'] for row in rows] == [
+        f'cap-{i:02}' for i in sorted(range(35), key=lambda i: (-(i // 6), i))[:30]
+    ]
     assert [row['wpa'] for row in rows] == sorted([row['wpa'] for row in rows], reverse=True)
 
 

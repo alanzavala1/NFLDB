@@ -4,6 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "duckdb==1.5.6",
+    "pydantic==2.14.4",
     "wrenai==0.18.0",
     "wren-core-py==0.8.2",
 ]

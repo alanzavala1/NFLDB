@@ -6,6 +6,7 @@ import { LiveScoresProvider } from './features/live-scores/LiveScoresProvider'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './index.css'
 import { isDesktop } from './desktop/environment'
+import { installSnapshotImageFallbacks } from './desktop/imageFallbacks'
 
 // Code-split each route so the homepage doesn't ship 1000+ lines of
 // PlayerPage / TeamPage code that the user may never visit. Each importer is
@@ -57,6 +58,8 @@ const queryClient = new QueryClient({
       gcTime:    30 * 60 * 1000,        // 30 min — keep in cache after unmount
       refetchOnWindowFocus: false,      // stats don't change while tab is open
       retry: 1,
+      // In Electron these reads use a verified local snapshot.
+      networkMode: isDesktop ? 'always' : 'online',
     },
   },
 })
@@ -71,6 +74,7 @@ function RouteLoading() {
 }
 
 prefetchRoutes()
+if (isDesktop) installSnapshotImageFallbacks()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

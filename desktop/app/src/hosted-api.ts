@@ -1,17 +1,10 @@
 export const SITE_URL = 'https://nfl-db.cloud.run';
 
-const reads = [
-  /^\/api\/(?:health|seasons|schedule|games|team-analytics|leaders|wpa-leaders|standings|search|power-rankings|gaps|live\/scoreboard)$/,
-  /^\/api\/games\/[^/]+(?:\/(?:ratings|lineup|players\/[^/]+\/chart))?$/,
-  /^\/api\/players\/[^/]+(?:\/(?:comparables|splits|def-splits|receiving-splits|passing-splits))?$/,
-  /^\/api\/teams\/[^/]+(?:\/(?:roster|depth-chart|splits|injuries))?$/,
-];
-
 export function apiTarget(request: string, method: string): string | null {
   try {
     const url = new URL(request);
     if (method !== 'GET' || url.protocol !== 'nfldb:' || url.host !== 'app' || url.username || url.password
-      || url.pathname.includes('%') || !reads.some(pattern => pattern.test(url.pathname))) return null;
+      || url.pathname !== '/api/live/scoreboard') return null;
     return new URL(url.pathname + url.search, SITE_URL).href;
   } catch { return null; }
 }

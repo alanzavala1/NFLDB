@@ -22,7 +22,9 @@ export async function fetchTeamInjuries(team: string, season: number, week?: num
 }
 
 export async function fetchTeamSplits(team: string, season: number, signal?: AbortSignal) {
-  const { data } = await client.GET('/api/teams/{team}/splits', { params: { path: { team }, query: { season } }, signal })
+  const { data } = await client.GET('/api/teams/{team}/splits', {
+    params: { path: { team }, query: { season } }, signal,
+  })
   return requireData(data)
 }
 

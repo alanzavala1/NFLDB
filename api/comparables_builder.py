@@ -20,7 +20,6 @@ result lives in two tables:
 The endpoint becomes a single JOIN keyed by player_id.
 """
 from data_errors import is_missing_data_error
-import numpy as np
 
 from database import get_connection, query_to_dict, write_lock
 
@@ -218,6 +217,8 @@ def _compute_neighbors(pool: list[dict], pg: str, top_n: int) -> list[tuple]:
     """
     if len(pool) < 2:
         return []
+
+    import numpy as np  # Only offline preparation needs the numerical runtime.
 
     # Build feature matrix V (N x K)
     V = np.array([comp_feature_vec(r, pg) for r in pool], dtype=np.float64)
