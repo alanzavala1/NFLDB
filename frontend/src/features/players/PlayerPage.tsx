@@ -6,6 +6,8 @@ import type { LeagueLeader } from '../../types'
 import type { PlayerLocationState } from '../../types/navigation'
 import { leadersQueryOptions } from '../../api/leaders'
 import { playerQueryOptions } from '../../api/players'
+import { ApiError } from '../../api/client'
+import { isDesktop } from '../../desktop/environment'
 import Nav from '../../components/Nav'
 import Card from '../../components/Card'
 import { QueryFailure, QueryLoading } from '../../components/QueryFeedback'
@@ -46,6 +48,9 @@ export default function PlayerPage() {
     recentSeason != null && recentLeadersData ? { season: recentSeason, leaders: recentLeadersData } : null
 
   if (loading) return <div className="min-h-screen bg-surface-bg"><Nav /><div className="p-8"><QueryLoading>Loading player profile…</QueryLoading></div></div>
+  if (isDesktop && !player && playerQuery.error instanceof ApiError && playerQuery.error.status === 404) {
+    return <div className="min-h-screen bg-surface-bg"><Nav /><p role="alert" className="p-8 text-ink-dim">This player is unavailable in the installed snapshot.</p></div>
+  }
   if (playerQuery.isError && !player) return (
     <div className="min-h-screen bg-surface-bg"><Nav /><div className="p-8">
       <QueryFailure resource="player profile" error={playerQuery.error} hasData={false} onRetry={() => void playerQuery.refetch()} />

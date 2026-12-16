@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { GameDetail, GameLineup, LineupPlayer } from '../../types'
 import { teamNickname, teamPrimaryColor } from '../../utils/teams'
+import { isDesktop } from '../../desktop/environment'
 import { ratingClass } from './formatting'
 import { fieldMinHeight, placePlayers } from './lineupPlacement'
 import { LineupField } from './LineupField'
@@ -15,7 +16,8 @@ export default function GameLineupView({ game, lineup }: { game: GameDetail; lin
 
   const away = useMemo(() => lineup?.teams.find(t => t.team === game.away_team), [lineup, game.away_team])
   const home = useMemo(() => lineup?.teams.find(t => t.team === game.home_team), [lineup, game.home_team])
-  if (!lineup || !away || !home) return <div className="lineup-card card">No lineup data is available for this game.</div>
+  const empty = isDesktop && lineup?.teams.every(team => !team.offense.length && !team.defense.length && !team.rotation.length)
+  if (!lineup || !away || !home || empty) return <div className="lineup-card card">No lineup data is available for this game.</div>
   // Matchup view: the possessing team's offense on the bottom half, the
   // opposing defense mirrored on top — one real football situation at a time.
   const off = ball === 'away' ? away : home

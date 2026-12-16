@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { SearchModal } from '../features/search/SearchModal'
+import { isDesktop } from '../desktop/environment'
 
 const LINKS = [
   { label: 'Scores',    to: '/',          isActive: (p: string) => p === '/' || p.startsWith('/games') },
@@ -39,7 +40,7 @@ export default function Nav() {
             <span className="text-ink">NFL</span><span className="text-ink-mid">DB</span>
           </Link>
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {LINKS.map(l => (
+            {LINKS.filter(l => !isDesktop || l.to !== '/ask').map(l => (
               <Link
                 key={l.label}
                 to={l.to}
@@ -53,6 +54,7 @@ export default function Nav() {
               </Link>
             ))}
           </div>
+          {isDesktop && <Link to="/settings" className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium ${pathname === '/settings' ? 'bg-surface-raise text-ink' : 'text-ink-mid hover:bg-surface-raise/70 hover:text-ink'}`}>Account</Link>}
           <button
             ref={searchTrigger}
             onClick={() => setSearchOpen(true)}

@@ -4,6 +4,16 @@ import type { paths } from '../types/api'
 // Paths and request/response types come from the backend's OpenAPI contract.
 export const client = createClient<paths>()
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
 client.use({
   async onResponse({ response }) {
     if (response.ok) return response
@@ -14,7 +24,7 @@ client.use({
         message = body.detail
       }
     } catch { /* Non-JSON errors still get a readable fallback. */ }
-    throw new Error(message)
+    throw new ApiError(message, response.status)
   },
 })
 

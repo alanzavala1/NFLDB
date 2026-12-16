@@ -1,0 +1,110 @@
+name: Desktop connection check
+
+on:
+  pull_request:
+    paths:
+      - desktop/app/**
+      - desktop/runtime/**
+      - api/config.py
+      - api/comparables_builder.py
+      - api/database.py
+      - api/data_errors.py
+      - api/def_splits_builder.py
+      - api/game_ratings_builder.py
+      - api/ol_grades_builder.py
+      - api/power_rankings_builder.py
+      - api/splits_builder.py
+      - api/splits_core.py
+      - api/team_analytics_builder.py
+      - api/team_splits_builder.py
+      - api/sql_helpers.py
+      - api/team_definitions.py
+      - api/schemas/**
+      - api/services/**
+      - frontend/**
+      - .github/workflows/desktop-app.yml
+  push:
+    branches: [main]
+    paths:
+      - desktop/app/**
+      - desktop/runtime/**
+      - api/config.py
+      - api/comparables_builder.py
+      - api/database.py
+      - api/data_errors.py
+      - api/def_splits_builder.py
+      - api/game_ratings_builder.py
+      - api/ol_grades_builder.py
+      - api/power_rankings_builder.py
+      - api/splits_builder.py
+      - api/splits_core.py
+      - api/team_analytics_builder.py
+      - api/team_splits_builder.py
+      - api/sql_helpers.py
+      - api/team_definitions.py
+      - api/schemas/**
+      - api/services/**
+      - frontend/**
+      - .github/workflows/desktop-app.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows desktop connection
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            desktop/app/package-lock.json
+            frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: desktop/runtime/.python-version
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.11.23'
+          enable-cache: true
+          cache-dependency-glob: desktop/runtime/uv.lock
+      - name: Build and verify Python runtime
+        working-directory: desktop/runtime
+        run: |
+          uv sync --locked --group build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked --group build pyinstaller runtime.spec --clean --noconfirm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked --group build python verify_bundle.py dist/nfldb-runtime-check --architecture x86_64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked --group build pyinstaller standings.spec --clean --noconfirm
+      - name: Install desktop dependencies
+        working-directory: desktop/app
+        run: npm ci
+      - name: Install shared frontend dependencies
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps
+      - name: Check account and credential handling
+        working-directory: desktop/app
+        run: npm test
+      - name: Package the Windows app and check offline data
+        working-directory: desktop/app
+        run: |
+          $env:NFLDB_DESKTOP_RUNTIME = (Resolve-Path ../runtime/dist/nfldb-runtime-check).Path
+          npm run package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:NFLDB_DESKTOP_TEST_EXECUTABLE = (Resolve-Path ./out/NFLDB-win32-x64/NFLDB.exe).Path
+          npm exec -- playwright test
+      - name: Preserve failed desktop test evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-connection-failure-${{ github.run_id }}
+          path: desktop/app/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
