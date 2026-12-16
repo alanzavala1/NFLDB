@@ -5,6 +5,7 @@ from pathlib import Path
 import uuid
 
 from pipeline.receiving_core_inputs import export_core_inputs
+from pipeline.receiving_inputs import FTN_FEED
 from pipeline.receiving_preview import _run_export, file_sha256
 from pipeline.r_runtime import run_r_export
 from pipeline.upstream_assets import CORE_ASSETS, asset_version, download_asset, observe_core_assets
@@ -65,6 +66,10 @@ def capture_core(output, season, *, rscript, library, log=print):
         run_id=run_id, assets=assets, verifier_sha256=file_sha256(exports / 'upstream-verify.R')))
     names = ['upstream-proof.json', 'upstream-request.json', 'upstream-result.json', 'upstream-verify.R',
              *(item['download_file'] for item in assets.values())]
+    # Bind the unchanged FTN download so preparation stores the capture's charting.
+    ftn_feed = FTN_FEED.format(season=season)
+    if (exports / ftn_feed).is_file():
+        names.append(ftn_feed)
     manifest['files'].update({name: file_sha256(exports / name) for name in names})
     # Bind sidecars only after comparison and stable-version checks. The native
     # producer policy is unchanged; only this new leaf manifest gets a new hash.

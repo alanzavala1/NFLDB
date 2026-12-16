@@ -45,8 +45,10 @@ must allow release creation and conditional selection updates; see
 2. If preparation is required, download the pinned database and restore
    the historical input collections.
 3. Capture the refreshed season, calculate passing exports, and combine them with
-   unchanged history. For a supplemental-only routine update, reuse the current
-   season's captures if all three core file versions still match. Passing composition checks
+   unchanged history. The capture keeps its FTN charting download, and preparation
+   stores that file, so FTN published mid-run waits for the next refresh. For a
+   supplemental-only routine update, reuse the current season's captures if all
+   three core file versions still match and FTN has not changed. Passing composition checks
    [file integrity and source bindings](PASSING_RELEASE_VALIDATION.md#export-and-validate).
 4. Prepare a candidate, validate it during release packaging and pack matching captures.
 5. Publish to a new immutable prefix and conditionally select it using the pointer

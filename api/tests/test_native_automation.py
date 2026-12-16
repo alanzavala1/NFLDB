@@ -149,7 +149,7 @@ def test_preparation_reuses_jobs_and_finishes_only_after_bundle_and_archive_chec
 
 
 @pytest.mark.parametrize('scenario', ['unchanged', 'moved-since-plan', 'missing-proof', 'missing-version',
-                                     'forced', 'audit', 'rebuild', 'core-changed'])
+                                     'forced', 'audit', 'rebuild', 'core-changed', 'ftn-changed'])
 def test_reuse_captures_only_when_routine_supplemental_update_has_stable_core(refresh_case, monkeypatch, scenario):
     plan_path, download, work, options, calls, _ = refresh_case
     plan = json.loads(plan_path.read_bytes())
@@ -169,6 +169,8 @@ def test_reuse_captures_only_when_routine_supplemental_update_has_stable_core(re
         plan['mode'] = scenario
     elif scenario == 'core-changed':
         plan['moved'].append('weekly_rds')
+    elif scenario == 'ftn-changed':
+        plan['moved'].append('ftn')
     plan_path.write_text(json.dumps(plan))
     monkeypatch.setattr(native_refresh, 'capture_versions', lambda _, years: {years[0]: saved})
     monkeypatch.setattr(native_refresh, 'observe_core_assets', lambda _: latest)

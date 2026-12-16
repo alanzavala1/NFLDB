@@ -6,7 +6,7 @@ from pipeline.awards import load_player_awards
 from pipeline.context_sources import fetch_schedules, fetch_rosters
 from pipeline.source_results import SourceError, SourceOutcome, RawLoad
 from pipeline.sources import PLAYS_KEEP_COLUMNS, fetch_play_by_play, fetch_weekly_stats
-from pipeline.vendor_sources import ADVANCED_SOURCES, SUPPLEMENTAL_SOURCES, fetch_vendor
+from pipeline.vendor_sources import ADVANCED_SOURCES, FTN, SUPPLEMENTAL_SOURCES, fetch_vendor
 from pipeline.storage import (
     upsert_by_season, replace_table, weekly_schema_is_legacy, store_weekly_stats,
 )
@@ -148,11 +148,16 @@ def load_weekly_player_stats(
     return feed.outcomes('weekly_player_stats')
 
 
-def load_advanced_stats(conn, seasons: list[int], log=print) -> list[SourceOutcome]:
-    """Store validated vendor frames; missing/failed years keep their old rows."""
+def load_advanced_stats(conn, seasons: list[int], log=print, *, ftn_sources=None) -> list[SourceOutcome]:
+    """Store validated vendor frames; missing/failed years keep their old rows.
+
+    `ftn_sources` holds FTN files a capture already downloaded; those seasons
+    store the captured file rather than a newer upstream publication.
+    """
     outcomes = []
     for spec in ADVANCED_SOURCES:
-        feed = fetch_vendor(spec, seasons, log=log)
+        sources = ftn_sources if spec is FTN else None
+        feed = fetch_vendor(spec, seasons, log=log, sources=sources)
         if feed.data is not None:
             upsert_by_season(conn, spec.name, feed.data, feed.loaded_seasons, log=log)
         outcomes.extend(feed.outcomes)
