@@ -61,7 +61,7 @@ WATCHED_VENDOR_SOURCES = {s.watermark: s for s in ADVANCED_SOURCES if s.watermar
 def _read_optional(spec: VendorSource, url: str, seasons: list[int | None]):
     """Expected remote outages retain stored data; code/schema faults still fail."""
     try:
-        frame = pd.read_csv(url) if url.endswith('.csv') else pd.read_parquet(url)
+        frame = pd.read_csv(url) if str(url).endswith('.csv') else pd.read_parquet(url)
     except HTTPError as error:
         status = 'not_found' if error.code == 404 else 'failed'
         return None, [SourceOutcome(spec.name, s, status, detail=f'HTTP {error.code}') for s in seasons]
@@ -81,8 +81,26 @@ def _read_optional(spec: VendorSource, url: str, seasons: list[int | None]):
     return frame, []
 
 
-def fetch_vendor(spec: VendorSource, seasons: list[int], log=print) -> VendorFeed:
-    """Fetch supported years and report every requested source/year separately."""
+def download_vendor_asset(spec: VendorSource, season: int, target) -> bool:
+    """Save one seasonal upstream file unchanged; False keeps the remote fallback."""
+    from urllib.request import urlopen
+
+    try:
+        with urlopen(spec.url.format(season=season), timeout=120) as response:
+            data = response.read()
+    except (HTTPError, URLError, TimeoutError, ConnectionError):
+        return False
+    with open(target, 'xb') as stream:
+        stream.write(data)
+    return True
+
+
+def fetch_vendor(spec: VendorSource, seasons: list[int], log=print, *, sources=None) -> VendorFeed:
+    """Fetch supported years and report every requested source/year separately.
+
+    `sources` maps a season to a local copy of its seasonal upstream file. A run
+    that already saved that file reads it instead of downloading a newer one.
+    """
     requested = list(dict.fromkeys(seasons))
     outcomes = []
     frames = []
@@ -102,7 +120,8 @@ def fetch_vendor(spec: VendorSource, seasons: list[int], log=print) -> VendorFee
         # per supported year. No failed/missing year enters a storage replacement.
         groups = [[s] for s in supported] if '{season}' in spec.asset else ([supported] if supported else [])
         for group in groups:
-            frame, gaps = _read_optional(spec, spec.url.format(season=group[0]), group)
+            local = (sources or {}).get(group[0]) if '{season}' in spec.asset else None
+            frame, gaps = _read_optional(spec, local or spec.url.format(season=group[0]), group)
             outcomes.extend(gaps)
             if frame is None:
                 continue

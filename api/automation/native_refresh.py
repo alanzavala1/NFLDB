@@ -12,6 +12,7 @@ from pipeline import releases as native
 from pipeline.capture_archive import restore_captures
 from pipeline.refresh_release import capture_versions
 from pipeline.upstream_assets import CORE_ASSETS, asset_version, observe_core_assets
+from pipeline.vendor_sources import FTN
 from publication.archive import verify_archive
 from publication.releases import fingerprint
 
@@ -45,11 +46,15 @@ def run_job(module, *arguments):
 
 
 def can_reuse_captures(plan, core_inputs):
-    """Use the previous capture only while all three RDS versions still match."""
+    """Use the previous capture only while all three RDS versions still match.
+
+    The capture also binds FTN charting, so a new FTN publication needs a new
+    capture rather than the previous one.
+    """
     year = plan['season']
     moved = plan.get('moved', [])
     if (plan.get('mode', 'routine') != 'routine' or plan.get('forced') or not moved
-            or set(moved).intersection(CORE_ASSETS)
+            or set(moved).intersection({*CORE_ASSETS, FTN.watermark})
             or year not in plan['publication']['publication']['seasons']):
         return False
     planned = {key: plan['observed_versions'].get(key) for key in CORE_ASSETS}

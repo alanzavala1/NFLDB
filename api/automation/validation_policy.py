@@ -7,6 +7,11 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Store the FTN file the capture downloaded instead of downloading it again,
+    # and recapture when FTN changes. Unchanged upstream files give identical
+    # rows; the stored-charting check, admission rules and release format remain.
+    'e7ec887daf4d25e29341d6745a91c4f8ba8a5b3f1223767fd6f75a8ac3af63e7':
+        'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf',
     # Share validated credit preparation within one replay; every view's source,
     # statistical and release checks and all stored formats remain unchanged.
     '68776548886b3ad675b61a8383fce7697d424e138f0b73de7d6f53d999439852':

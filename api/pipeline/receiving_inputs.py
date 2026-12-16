@@ -1,5 +1,6 @@
 """Revision-bound optional charting and shared definitions for an R preview run."""
 from dataclasses import asdict
+import io
 import json
 import os
 from pathlib import Path
@@ -15,15 +16,21 @@ from pipeline.snapshots import CandidateError
 
 
 FTN_COLUMNS = ["season", "game_id", "play_id", "is_play_action", "n_pass_rushers"]
+FTN_FEED = "ftn-feed-{season}.parquet"
 
 
 def prepare_receiving_inputs(output: Path, seasons: list[int]) -> None:
     # The preview process never serves requests. Disable unrelated config's
     # schedule lookup before importing the existing vendor download owner.
     os.environ["NFL_TEST_MODE"] = "1"
-    from pipeline.vendor_sources import FTN, fetch_vendor
+    from pipeline.vendor_sources import FTN, download_vendor_asset, fetch_vendor
     (output / "definitions.json").write_text(json.dumps(export_definitions(DIMENSIONS)), encoding="utf-8")
-    feed = fetch_vendor(FTN, seasons)
+    # Keep the unchanged upstream file. Preparation stores this same download,
+    # so a newer FTN publication cannot separate stored charting from the capture.
+    sources = {season: str(output / FTN_FEED.format(season=season)) for season in seasons
+               if season >= FTN.first_season
+               and download_vendor_asset(FTN, season, output / FTN_FEED.format(season=season))}
+    feed = fetch_vendor(FTN, seasons, sources=sources)
     outcomes = {str(record.season): asdict(record) for record in feed.outcomes}
     for year, outcome in outcomes.items():
         outcome["url"] = FTN.url.format(season=int(year))
@@ -94,6 +101,24 @@ def verify_receiving_inputs(directory: Path, manifest: dict, context: pd.DataFra
         if not (a.eq(b).fillna(False) | (a.isna() & b.isna())).all():
             raise CandidateError("FTN context differs from bound charting input")
     return record
+
+
+def captured_ftn_sources(inputs, seasons: list[int]) -> dict:
+    """Hash-checked FTN downloads saved by each season's capture, if it kept one.
+
+    Older captures kept only the charting projection; their seasons are absent
+    here and preparation downloads FTN as before.
+    """
+    from pipeline.vendor_sources import FTN
+    sources = {}
+    for season in seasons:
+        if season < FTN.first_season or season not in inputs.seasons:
+            continue
+        directory, manifest, _ = inputs.receiving_run(season)
+        name = FTN_FEED.format(season=season)
+        if name in manifest.get("files", {}):
+            sources[season] = io.BytesIO(read_export_bytes(directory, manifest, name, season=season))
+    return sources
 
 
 def verify_stored_ftn(conn, inputs, seasons: list[int]) -> None:

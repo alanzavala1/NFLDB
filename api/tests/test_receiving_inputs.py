@@ -27,7 +27,8 @@ def bind_environment(directory):
 def prepare(tmp_path, monkeypatch, frame=None, outcome=None):
     feed = VendorFeed("ftn_charting", fixture() if frame is None else frame,
                       [outcome or SourceOutcome("ftn_charting", 2024, "loaded", 1)])
-    monkeypatch.setattr("pipeline.vendor_sources.fetch_vendor", lambda *args: feed)
+    monkeypatch.setattr("pipeline.vendor_sources.download_vendor_asset", lambda *args: False)
+    monkeypatch.setattr("pipeline.vendor_sources.fetch_vendor", lambda *args, **kwargs: feed)
     prepare_receiving_inputs(tmp_path, [2024])
     (tmp_path / "producer.R").write_text("# frozen fixture producer")
     runtime = bind_environment(tmp_path)
@@ -46,7 +47,8 @@ def test_known_false_charting_is_preserved_and_verified(tmp_path, monkeypatch):
 def test_missing_optional_feed_is_recorded_not_converted_to_false(tmp_path, monkeypatch):
     missing = SourceOutcome("ftn_charting", 2024, "failed", 0, "TimeoutError")
     feed = VendorFeed("ftn_charting", None, [missing])
-    monkeypatch.setattr("pipeline.vendor_sources.fetch_vendor", lambda *args: feed)
+    monkeypatch.setattr("pipeline.vendor_sources.download_vendor_asset", lambda *args: False)
+    monkeypatch.setattr("pipeline.vendor_sources.fetch_vendor", lambda *args, **kwargs: feed)
     prepare_receiving_inputs(tmp_path, [2024])
     (tmp_path / "producer.R").write_text("# frozen fixture producer")
     runtime = bind_environment(tmp_path)

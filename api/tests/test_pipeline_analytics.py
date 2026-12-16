@@ -98,7 +98,7 @@ def test_ingest_prepares_only_after_source_and_player_stat_loading(monkeypatch, 
     monkeypatch.setattr(ingest, 'load_and_store_raw', load_raw)
     monkeypatch.setattr(ingest, 'build_player_game_stats', build_player_stats)
     for name in ('load_advanced_stats', 'load_supplemental_data'):
-        def load(conn, seasons, log, name=name):
+        def load(conn, seasons, log, name=name, **options):
             assert conn is connection and seasons == [2024]
             calls.append(name)
             return []
@@ -110,6 +110,7 @@ def test_ingest_prepares_only_after_source_and_player_stat_loading(monkeypatch, 
         calls.append('analytics')
 
     monkeypatch.setattr(ingest, 'prepare_analytics', prepare)
+    monkeypatch.setattr(ingest, 'captured_ftn_sources', lambda owner, seasons: {})
     outcomes = ingest.run_ingest(requested, log=lambda message: None, core_inputs=inputs)
     assert outcomes == [SourceOutcome('schedules', 2024, 'loaded', 1)]
     assert calls == (['raw', 'player_stats', 'load_advanced_stats',
@@ -148,7 +149,7 @@ def test_weekly_history_migration_rebuilds_dependents_without_expanding_vendor_d
             assert sorted(frame['season'].unique()) == seasons
             rebuilt.extend(seasons)
 
-        def load(connection, seasons, log):
+        def load(connection, seasons, log, **options):
             vendors.append(seasons)
             return []
 
