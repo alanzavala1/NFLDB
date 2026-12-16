@@ -123,6 +123,7 @@ def test_ingest_reuses_history_but_preserves_global_work_and_vendor_scope(catalo
         [SourceOutcome('weekly_player_stats', 2024, 'loaded', 1)]))
     monkeypatch.setattr(ingest, 'build_player_game_stats', lambda *a, **k: None)
     calls = []
+    monkeypatch.setattr(ingest, 'captured_ftn_sources', lambda owner, years: {})
     monkeypatch.setattr(ingest, 'load_advanced_stats', lambda c, years, **k: calls.append(('advanced', years)) or [])
     monkeypatch.setattr(ingest, 'load_supplemental_data', lambda c, years, **k: calls.append(('supplemental', years)) or [])
     monkeypatch.setattr(ingest, 'verify_stored_ftn', lambda c, owner, years: calls.append(('charting', years)))

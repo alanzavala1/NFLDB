@@ -29,6 +29,26 @@ def build(case, name='release', marks=None):
     return target
 
 
+def policy_mismatch(monkeypatch):
+    """Explain how to review a change to code that validation_revision() fingerprints."""
+    from automation import validation_policy
+
+    with monkeypatch.context() as patch:
+        patch.setattr(validation_policy, 'compatible_revision', lambda revision: revision)
+        revision = releases.validation_revision()
+    policy = validation_policy.EVIDENCE_POLICY_REVISION
+    return (
+        f'Validated API code changed. Its revision {revision} is not reviewed as '
+        f'equivalent to the current policy {policy}.\n'
+        'If stored data, validation rules and the release format are unchanged, add this '
+        'entry to EQUIVALENT_REVISIONS in api/automation/validation_policy.py with a '
+        'comment explaining why:\n'
+        f"    '{revision}':\n        '{policy}',\n"
+        'Add it after the last change to fingerprinted files and after merging main. '
+        'If validated values or checks change, define a new policy revision instead.'
+    )
+
+
 def test_real_bundle_copies_exact_validated_bytes_and_selects_db_and_marks_together(release_case):
     source, root, _, calls = release_case
     before = releases.digest(source)
@@ -126,10 +146,10 @@ def test_changed_validation_code_invalidates_a_previously_built_release(release_
         releases.verify_release(target)
 
 
-def test_reviewed_compatibility_is_limited_to_exact_code_revision():
+def test_reviewed_compatibility_is_limited_to_exact_code_revision(monkeypatch):
     from automation.validation_policy import EQUIVALENT_REVISIONS, EVIDENCE_POLICY_REVISION, compatible_revision
 
-    assert releases.validation_revision() == EVIDENCE_POLICY_REVISION
+    assert releases.validation_revision() == EVIDENCE_POLICY_REVISION, policy_mismatch(monkeypatch)
     for revision, policy in EQUIVALENT_REVISIONS.items():
         assert compatible_revision(revision) == policy
         changed = ('1' if revision[0] == '0' else '0') + revision[1:]
@@ -144,7 +164,7 @@ def test_previous_releases_are_readable_without_allowing_old_readers_to_use_new_
     )
     target = build(release_case)
     current = json.loads((target / 'release.json').read_bytes())
-    assert current['validation_code_sha256'] == EVIDENCE_POLICY_REVISION
+    assert current['validation_code_sha256'] == EVIDENCE_POLICY_REVISION, policy_mismatch(monkeypatch)
     previous = PRE_SEASONAL_POLICY_REVISION if generation == 'pre-seasonal' else SEASONAL_POLICY_REVISION
     (target / 'release.json').write_text(json.dumps({**current, 'validation_code_sha256': previous}))
     assert releases.verify_release(target)['validation_code_sha256'] == previous

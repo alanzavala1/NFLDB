@@ -9,7 +9,7 @@ from pipeline.analytics import prepare_analytics
 from pipeline.loading import load_and_store_raw, load_advanced_stats, load_supplemental_data
 from pipeline.player_stats import build_player_game_stats
 from pipeline.receiving_build import has_official_receiving
-from pipeline.receiving_inputs import verify_stored_ftn
+from pipeline.receiving_inputs import captured_ftn_sources, verify_stored_ftn
 from pipeline.source_results import SourceOutcome
 
 
@@ -65,8 +65,11 @@ def run_ingest(seasons: list[int], log=print, *, core_inputs=None, passing_input
         log(f"\nAnalytics catalog: {sorted(analytics_seasons)}")
     advanced_seasons = sorted(analytics_seasons) if rebuild_all_analytics or incremental_analytics else seasons
     log(f"\nLoading advanced stats for {advanced_seasons}...")
+    # Store the FTN file each capture already downloaded, so a newer upstream
+    # publication cannot separate stored charting from the receiving capture.
+    ftn_sources = {} if core_inputs is None else captured_ftn_sources(core_inputs, advanced_seasons)
     with stage_timer('Load advanced vendor statistics', log=log):
-        outcomes.extend(load_advanced_stats(conn, advanced_seasons, log=log))
+        outcomes.extend(load_advanced_stats(conn, advanced_seasons, log=log, ftn_sources=ftn_sources))
 
     log(f"\nLoading supplemental vendor data for {seasons}...")
     with stage_timer('Load supplemental vendor sources', log=log):

@@ -10,7 +10,12 @@ EQUIVALENT_REVISIONS = {
     # Share player comparison reads with the desktop worker, import numpy only
     # for offline preparation and break WPA leader ties by player ID; validated
     # values, admission rules and the release format are unchanged.
-    '7e09946a1a3924d76409f5ac8b2c286ac20c5bfd6de1065384d78fa0732d82b4':
+    'a00947fd724b3f6aef27a74e1180b3ffab0cbe96730ea5809f98f8f73e35f178':
+        'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf',
+    # Store the FTN file the capture downloaded instead of downloading it again,
+    # and recapture when FTN changes. Unchanged upstream files give identical
+    # rows; the stored-charting check, admission rules and release format remain.
+    'e7ec887daf4d25e29341d6745a91c4f8ba8a5b3f1223767fd6f75a8ac3af63e7':
         'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf',
     # Share validated credit preparation within one replay; every view's source,
     # statistical and release checks and all stored formats remain unchanged.
