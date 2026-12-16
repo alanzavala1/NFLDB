@@ -7,6 +7,11 @@ rules. Any further fingerprinted code change produces its own revision.
 
 
 EQUIVALENT_REVISIONS = {
+    # Share player comparison reads with the desktop worker, import numpy only
+    # for offline preparation and break WPA leader ties by player ID; validated
+    # values, admission rules and the release format are unchanged.
+    'a00947fd724b3f6aef27a74e1180b3ffab0cbe96730ea5809f98f8f73e35f178':
+        'dbe0289c31365fd54a81fdf21adc15928588b95871d2c33cee507afb1c3252cf',
     # Store the FTN file the capture downloaded instead of downloading it again,
     # and recapture when FTN changes. Unchanged upstream files give identical
     # rows; the stored-charting check, admission rules and release format remain.

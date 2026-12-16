@@ -25,7 +25,7 @@ def get_wpa_leaders(season: int | None = None) -> dict[str, list[dict]]:
                stats.wpa, stats.games_played, stats.attempts
         FROM stats
         LEFT JOIN roster r ON r.player_id = stats.player_id AND r.season = ?
-        ORDER BY wpa DESC
+        ORDER BY wpa DESC, stats.player_id
         LIMIT 30
     """, [season, season])
 
@@ -47,7 +47,7 @@ def get_wpa_leaders(season: int | None = None) -> dict[str, list[dict]]:
                stats.wpa, stats.games_played, stats.carries
         FROM stats
         LEFT JOIN roster r ON r.player_id = stats.player_id AND r.season = ?
-        ORDER BY wpa DESC
+        ORDER BY wpa DESC, stats.player_id
         LIMIT 30
     """, [season, season])
 
@@ -69,7 +69,7 @@ def get_wpa_leaders(season: int | None = None) -> dict[str, list[dict]]:
                stats.wpa, stats.games_played, stats.receptions
         FROM stats
         LEFT JOIN roster r ON r.player_id = stats.player_id AND r.season = ?
-        ORDER BY wpa DESC
+        ORDER BY wpa DESC, stats.player_id
         LIMIT 30
     """, [season, season])
 
