@@ -166,7 +166,8 @@ test('the shared statistics views and search use a verified local release offlin
     expect(await page.evaluate(async () => (await fetch('/api/players/fixture-qb/comparables?n=0')).status)).toBe(422);
 
     await page.getByRole('link', { name: 'Scores', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Season' }).selectOption('2023');
+    // The Scores season menu sits in a sidebar hidden below 1100px; CI screens are narrower.
+    await page.evaluate(() => { location.hash = '/?season=2023'; });
     await expect(page.getByRole('link', { name: 'Gamebook' })).toHaveAttribute('href', '#/games/2023_01_NE_NYJ');
     await expect(coverage).toHaveAttribute('datetime', '2023-09-10');
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
@@ -176,7 +177,7 @@ test('the shared statistics views and search use a verified local release offlin
     await expect(page.getByText('No lineup data is available for this game.')).toBeVisible();
     await page.getByRole('link', { name: 'Scores', exact: true }).click();
 
-    await page.getByRole('combobox', { name: 'Season' }).selectOption('2024');
+    await page.evaluate(() => { location.hash = '/?season=2024'; });
     await page.getByRole('button', { name: 'DIV', exact: true }).click();
     await expect(page.getByText('Preview', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Gamebook' }).click();
