@@ -8,7 +8,7 @@ import type { AccountView } from './contracts.js';
 
 export class Accounts {
   private attempt?: AbortController;
-  private refreshing?: Promise<string>;
+  private readonly refreshes = new Map<string, Promise<string>>();
   private epoch = 0;
   private signingOut = false;
   constructor(private readonly store: SecureStore, private readonly provider: Provider,
@@ -36,7 +36,7 @@ export class Accounts {
     let callback: Awaited<ReturnType<typeof listenForCallback>> | undefined;
     try {
       // Let a rotating grant settle before starting another authorization for it.
-      await this.refreshing?.catch(() => undefined);
+      await Promise.allSettled(this.refreshes.values());
       controller.signal.throwIfAborted();
       const vault = await this.store.read();
       const selected = addAccount ? undefined : vault.accounts.find(account => account.id === vault.activeId);
@@ -94,7 +94,7 @@ export class Accounts {
 
   private async finishSignOut(): Promise<string | undefined> {
     // Revoke the latest rotated refresh token, not an older token read mid-refresh.
-    await this.refreshing?.catch(() => undefined);
+    await Promise.allSettled(this.refreshes.values());
     this.epoch++;
     const vault = await this.store.read();
     const active = vault.accounts.find(account => account.id === vault.activeId);
@@ -121,8 +121,13 @@ export class Accounts {
       throw new DesktopError('plan_not_enabled', 'Connect a ChatGPT account with plan usage enabled.');
     }
     if (active.credentials.expiresAt > Date.now() + 60_000) return active.credentials.accessToken;
-    this.refreshing ??= this.refresh(active, active.credentials).finally(() => { this.refreshing = undefined; });
-    const token = await this.refreshing;
+    // A previous account may still be rotating its grant after a switch.
+    let pending = this.refreshes.get(active.id);
+    if (!pending) {
+      pending = this.refresh(active, active.credentials).finally(() => this.refreshes.delete(active.id));
+      this.refreshes.set(active.id, pending);
+    }
+    const token = await pending;
     signal?.throwIfAborted();
     if (this.signingOut || this.attempt) throw new DesktopError('account_busy', 'An account action is in progress.');
     if (epoch !== this.epoch) throw new DesktopError('account_changed', 'The active account changed.');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { Accounts } from '../src/accounts.js';
@@ -132,6 +133,43 @@ test('parallel expiry checks perform one refresh and atomically retain the rotat
   const credentials = (await state.store.read()).accounts[0].credentials!;
   assert.equal(credentials.refreshToken, 'rotated-refresh');
   assert(credentials.scopes.includes('chatgpt.tokens.use.direct'));
+});
+
+test('switching accounts during refresh keeps both rotated grants separate', async t => {
+  const { store } = await storeForTest(t);
+  const first = randomUUID(), second = randomUUID();
+  await store.update(vault => {
+    vault.activeId = first;
+    vault.accounts = [first, second].map(id => ({
+      id, clientId: id, subject: id, planAcknowledged: false,
+      credentials: { accessToken: 'expired', refreshToken: id, idToken: id,
+        expiresAt: Date.now() - 1000, scopes: SCOPES.split(' ') },
+    }));
+  });
+  const provider = new Provider();
+  let notifyStarted!: () => void, release!: () => void;
+  const started = new Promise<void>(resolve => { notifyStarted = resolve; });
+  const held = new Promise<void>(resolve => { release = resolve; });
+  provider.refresh = async (clientId, previous) => {
+    if (clientId === first) {
+      notifyStarted();
+      await held;
+    }
+    return { ...previous, accessToken: clientId, refreshToken: `rotated-${clientId}`, expiresAt: Date.now() + 3600000 };
+  };
+  const accounts = new Accounts(store, provider, async () => {});
+  const stale = assert.rejects(accounts.accessToken(), /active account changed/i);
+  await started;
+  await accounts.select(second);
+  const current = accounts.accessToken();
+  // Queue behind the second token request's vault read before releasing the first.
+  await store.read();
+  release();
+  await stale;
+  assert.equal(await current, second);
+  const vault = await store.read();
+  assert.deepEqual(vault.accounts.map(account => account.credentials?.refreshToken),
+    [`rotated-${first}`, `rotated-${second}`]);
 });
 
 test('a narrower refreshed grant disables plan access immediately', async t => {
