@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { Accounts } from './accounts.js';
 import type { DesktopState } from './contracts.js';
 import { DesktopError, publicError } from './errors.js';
-import { runFixture } from './fixture.js';
 import { LocalData } from './local-data.js';
 import { APP_URL, CSP, rendererFile, trustedDocument } from './protocol.js';
 import { Provider, USAGE_URL } from './provider.js';
@@ -33,9 +32,8 @@ let window: BrowserWindow | undefined;
 let accounts: Accounts;
 const provider = new Provider();
 let catalog: AbortController | undefined;
-let fixture: AbortController | undefined;
 let state: DesktopState = { accounts: [], activeId: null, accountBusy: false, models: [],
-  modelStatus: 'idle', fixture: null, fixtureBusy: false, planAcknowledged: false };
+  modelStatus: 'idle', planAcknowledged: false };
 
 function publish() { if (window && !window.isDestroyed()) window.webContents.send('nfldb:state-changed', state); }
 function resetModels() { catalog?.abort(); catalog = undefined; state.models = []; state.modelStatus = 'idle'; }
@@ -92,16 +90,6 @@ function installIpc() {
   register('acknowledge-plan', async () => { await accounts.acknowledge(); await accountView(); publish(); });
   register('refresh-models', loadModels);
   register('manage-usage', () => shell.openExternal(USAGE_URL));
-  register('run-fixture', async () => {
-    if (fixture) return;
-    const controller = new AbortController(); fixture = controller;
-    state.fixtureBusy = true; state.fixture = null; delete state.notice; publish();
-    try {
-      const bundle = app.isPackaged ? join(process.resourcesPath, 'nfldb-runtime-check')
-        : resolve(process.env.NFLDB_DESKTOP_RUNTIME || join(app.getAppPath(), '../runtime/dist/nfldb-runtime-check'));
-      state.fixture = await runFixture(bundle, controller.signal);
-    } finally { fixture = undefined; state.fixtureBusy = false; publish(); }
-  });
 }
 
 async function start() {
@@ -167,4 +155,4 @@ else {
   });
 }
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { accounts?.cancel(); catalog?.abort(); fixture?.abort(); localData.close(); });
+app.on('before-quit', () => { accounts?.cancel(); catalog?.abort(); localData.close(); });

@@ -46,14 +46,12 @@ jobs:
           version: '0.11.23'
           enable-cache: true
           cache-dependency-glob: desktop/runtime/uv.lock
-      - name: Install locked runtime and build tools
-        run: uv sync --locked --group build
-      - name: Check the source runtime
-        run: uv run --locked --group build python runtime_check.py
-      - name: Package the runtime
-        run: uv run --locked --group build pyinstaller runtime.spec --clean --noconfirm
+      - name: Run the developer diagnostic
+        run: uv run --locked --group diagnostic python runtime_check.py
+      - name: Package the diagnostic
+        run: uv run --locked --group diagnostic pyinstaller runtime.spec --clean --noconfirm
       - name: Verify relocated executable
-        run: uv run --locked --group build python verify_bundle.py dist/nfldb-runtime-check --architecture ${{ matrix.architecture }}
+        run: uv run --locked --group diagnostic python verify_bundle.py dist/nfldb-runtime-check --architecture ${{ matrix.architecture }}
       - name: Archive verified bundle
         working-directory: desktop/runtime/dist
         run: python -m tarfile -c ../nfldb-runtime-check-${{ matrix.target }}.tar.gz nfldb-runtime-check

@@ -73,16 +73,9 @@ jobs:
           version: '0.11.23'
           enable-cache: true
           cache-dependency-glob: desktop/runtime/uv.lock
-      - name: Build and verify Python runtime
+      - name: Build the offline statistics worker
         working-directory: desktop/runtime
-        run: |
-          uv sync --locked --group build
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked --group build pyinstaller runtime.spec --clean --noconfirm
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked --group build python verify_bundle.py dist/nfldb-runtime-check --architecture x86_64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked --group build pyinstaller standings.spec --clean --noconfirm
+        run: uv run --locked --group build pyinstaller standings.spec --clean --noconfirm
       - name: Install desktop dependencies
         working-directory: desktop/app
         run: npm ci
@@ -95,7 +88,6 @@ jobs:
       - name: Package the Windows app and check offline data
         working-directory: desktop/app
         run: |
-          $env:NFLDB_DESKTOP_RUNTIME = (Resolve-Path ../runtime/dist/nfldb-runtime-check).Path
           npm run package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:NFLDB_DESKTOP_TEST_EXECUTABLE = (Resolve-Path ./out/NFLDB-win32-x64/NFLDB.exe).Path

@@ -9,9 +9,9 @@ desktop assistant or model inference. Electron owns sign-in and encrypted storag
 
 ## Run
 
-Requires Node.js 24.14 or later within version 24, npm 11, and Python runtime
-bundles for the same OS and architecture. Build them using the
-[runtime instructions](../runtime/README.md).
+Requires Node.js 24.14 or later within version 24 and npm 11.
+[Build the offline statistics worker](../runtime/README.md#build-the-offline-statistics-worker)
+for the same OS and architecture as Electron.
 
 Install the shared frontend dependencies, then start Electron. From this
 directory, in PowerShell:
@@ -19,7 +19,6 @@ directory, in PowerShell:
 ```powershell
 npm --prefix ../../frontend ci --legacy-peer-deps
 npm ci
-$env:NFLDB_DESKTOP_RUNTIME = (Resolve-Path ../runtime/dist/nfldb-runtime-check).Path
 npm start
 ```
 
@@ -66,7 +65,7 @@ access.
 
 ## Check and package
 
-With the runtime variable set:
+From `desktop/app`, run the tests and package the app on the target platform.
 
 ```powershell
 npm test
@@ -75,9 +74,8 @@ npm run package
 ```
 
 Unit tests cover account storage, sign-in and the live scoreboard adapter. The
-desktop tests exercise the shared statistics views and search offline, check
-release verification and run the bundled analytics fixture. Tests use no ChatGPT
-account or model requests.
+desktop tests exercise the account bridge, release verification, statistics
+views and search using a small local release. They require no ChatGPT account.
 
 To rerun the offline test against the packaged Windows app, run this after packaging:
 
@@ -91,6 +89,6 @@ keep navigation inside the bundled document. Electron sends the shared statistic
 requests to a private Python subprocess. Only the live scoreboard uses the
 GET-only adapter to `https://nfl-db.cloud.run`.
 
-Package on the target OS and architecture. Forge embeds the runtime folders.
+Forge embeds the `nfldb-standings` worker.
 Windows output is `out/NFLDB-win32-x64/NFLDB.exe`. Keep the entire unsigned
 application folder together and install the release separately in the app data folder.

@@ -8,7 +8,6 @@ const require = createRequire(import.meta.url);
 
 test('shared web pages, hash navigation and account bridge work inside Electron', async ({}, info) => {
   const directory = await mkdtemp(join(tmpdir(), 'nfldb-electron-test-'));
-  if (!process.env.NFLDB_DESKTOP_RUNTIME) throw new Error('Set NFLDB_DESKTOP_RUNTIME to a verified bundle folder.');
   const application = await electron.launch({ executablePath: require('electron'), args: [process.cwd()],
     env: { ...process.env, NFLDB_DESKTOP_DATA_DIR: directory, NFLDB_DESKTOP_HIDE_WINDOW: '1' } });
   try {
@@ -56,7 +55,6 @@ test('shared web pages, hash navigation and account bridge work inside Electron'
     await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue with ChatGPT' })).toBeVisible();
-    await expect(page.getByText('Bundled data check')).toHaveCount(0);
     await page.reload();
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath('account-desktop.png'), fullPage: true });
@@ -70,15 +68,13 @@ test('shared web pages, hash navigation and account bridge work inside Electron'
     expect(surface.require).toBe('undefined'); expect(surface.process).toBe('undefined');
     expect(surface.bridge).not.toContain('invoke'); expect(surface.bridge).not.toContain('accessToken');
     expect(surface.bridge).not.toContain('research');
+    expect(surface.bridge).not.toContain('runFixture');
     const disk = await readFile(join(directory, 'credentials.enc'));
     expect(disk.toString('utf8')).not.toContain('hostId');
     expect(await page.evaluate(async () => {
       try { await fetch('https://api.openai.com/v1/models'); return false; } catch { return true; }
     })).toBe(true);
     expect(await page.evaluate(async () => (await fetch('/api/ask/stream', { method: 'POST' })).status)).toBe(403);
-    await page.evaluate(() => window.nfldb!.runFixture());
-    const rows = await page.evaluate(async () => (await window.nfldb!.state()).fixture?.rows);
-    expect(rows?.map(row => row.catch_rate_pct)).toEqual([20, 75]);
     const rejected = await application.evaluate(async ({ BrowserWindow, app }) => {
       const rogue = new BrowserWindow({ show: false, webPreferences: {
         preload: app.getAppPath() + '/dist/preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false } });
