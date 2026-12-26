@@ -9,7 +9,6 @@ const bridge: DesktopBridge = {
   signOut: () => ipcRenderer.invoke('nfldb:sign-out'),
   acknowledgePlan: () => ipcRenderer.invoke('nfldb:acknowledge-plan'),
   refreshModels: () => ipcRenderer.invoke('nfldb:refresh-models'),
-  runFixture: () => ipcRenderer.invoke('nfldb:run-fixture'),
   manageUsage: () => ipcRenderer.invoke('nfldb:manage-usage'),
   subscribe: listener => {
     const receive = (_event: Electron.IpcRendererEvent, state: DesktopState) => listener(state);

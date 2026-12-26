@@ -28,6 +28,10 @@ test('the shared statistics views and search use a verified local release offlin
     expect(await application.evaluate(({ app }) => ({
       isPackaged: app.isPackaged, userData: app.getPath('userData'),
     }))).toEqual({ isPackaged: Boolean(packaged), userData: directory });
+    if (packaged) {
+      const resources = await application.evaluate(() => process.resourcesPath);
+      await expect(access(join(resources, 'nfldb-runtime-check'))).rejects.toMatchObject({ code: 'ENOENT' });
+    }
     await application.evaluate(({ net }) => {
       const original = net.fetch;
       net.fetch = (input, options) => {

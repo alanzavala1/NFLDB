@@ -306,25 +306,31 @@ source = { virtual = "." }
 dependencies = [
     { name = "duckdb" },
     { name = "pydantic" },
-    { name = "wren-core-py" },
-    { name = "wrenai" },
 ]
 
 [package.dev-dependencies]
 build = [
     { name = "pyinstaller" },
 ]
+diagnostic = [
+    { name = "pyinstaller" },
+    { name = "wren-core-py" },
+    { name = "wrenai" },
+]
 
 [package.metadata]
 requires-dist = [
     { name = "duckdb", specifier = "==1.5.6" },
     { name = "pydantic", specifier = "==2.14.4" },
-    { name = "wren-core-py", specifier = "==0.8.2" },
-    { name = "wrenai", specifier = "==0.18.0" },
 ]
 
 [package.metadata.requires-dev]
 build = [{ name = "pyinstaller", specifier = "==6.22.3" }]
+diagnostic = [
+    { name = "pyinstaller", specifier = "==6.22.3" },
+    { name = "wren-core-py", specifier = "==0.8.2" },
+    { name = "wrenai", specifier = "==0.18.0" },
+]
 
 [[package]]
 name = "numpy"
