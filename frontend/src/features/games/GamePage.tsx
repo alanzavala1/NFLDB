@@ -2,11 +2,12 @@ import ReceivingDataNote from '../../components/ReceivingDataNote'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, useLocation } from 'react-router-dom'
-import { gameQueryOptions, gameLineupQueryOptions } from '../../api/games'
+import { gameQueryOptions, gameLineupQueryOptions, isGameMissing } from '../../api/games'
 import { scheduleQueryOptions } from '../../api/schedule'
 import { QueryFailure, QueryLoading } from '../../components/QueryFeedback'
 import Nav from '../../components/Nav'
 import LiveGameCard from '../../components/LiveGameCard'
+import { isDesktop } from '../../desktop/environment'
 import { useLiveGame } from '../live-scores/useLiveGame'
 import type { GameOrigin, GameLocationState } from '../../types/navigation'
 import { GameHeader, type GameTab } from './GameHeader'
@@ -30,10 +31,11 @@ function GamePageBody() {
   const gameQuery = useQuery(gameQueryOptions(gameId))
   const { data: game } = gameQuery
   const [tab, setTab] = useState<GameTab>('overview')
-  const lineupQuery = useQuery(gameLineupQueryOptions(gameId))
+  const lineupQuery = useQuery(gameLineupQueryOptions(isDesktop && !game ? undefined : gameId))
   const lineup = lineupQuery.data ?? null
   const scheduleQuery = useQuery(scheduleQueryOptions(game?.season ?? null))
   const weeks = scheduleQuery.data
+  const hasPlayerStats = !!game && (game.away.length > 0 || game.home.length > 0)
   // Show the live card only while there is nothing charted to replace it.
   const showLiveCard = !!live && live.state !== 'pre' && !!game && game.away.length === 0 && game.home.length === 0
 
@@ -41,7 +43,9 @@ function GamePageBody() {
 
   if (gameQuery.isPending) return <div className="min-h-screen bg-surface-bg"><Nav /><div className="p-8"><QueryLoading>Loading game…</QueryLoading></div></div>
   if (gameQuery.isError && !game) return <div className="min-h-screen bg-surface-bg"><Nav /><div className="p-8">
-    <QueryFailure resource="game" error={gameQuery.error} hasData={false} onRetry={() => void gameQuery.refetch()} />
+    {isDesktop && isGameMissing(gameQuery.error)
+      ? <p role="alert" className="text-sm text-ink-mid">This game is unavailable in the installed snapshot.</p>
+      : <QueryFailure resource="game" error={gameQuery.error} hasData={false} onRetry={() => void gameQuery.refetch()} />}
   </div></div>
   if (!game) return <div className="min-h-screen bg-surface-bg"><Nav /><p className="p-8 text-ink-dim">Game not found.</p></div>
 
@@ -65,6 +69,8 @@ function GamePageBody() {
           <main className="feed">
             {tab === 'overview' && (
               <>
+                {isDesktop && (!live || live.state === 'pre') && (game.away_score === null || game.home_score === null) &&
+                  <p className="mb-4 text-sm text-ink-mid">No final score in this snapshot.</p>}
                 {showLiveCard && live && <LiveGameCard live={live} />}
                 <QuarterScore game={game} />
                 <ScoringSummary game={game} />
@@ -72,13 +78,16 @@ function GamePageBody() {
                 <KeyPlays game={game} />
                 <GameLeaders game={game} origin={origin} />
                 <BoxScore game={game} />
+                {isDesktop && !hasPlayerStats && game.away_score !== null && game.home_score !== null &&
+                  <p className="text-sm text-ink-mid">Detailed stats are unavailable in this snapshot.</p>}
               </>
             )}
             {tab === 'lineup' && lineup && <GameLineupView game={game} lineup={lineup} />}
             {tab === 'stats' && (
               <>
                 <BoxScore game={game} />
-                {(game.away.length > 0 || game.home.length > 0) && <PlayerStatSections game={game} origin={origin} />}
+                {hasPlayerStats && <PlayerStatSections game={game} origin={origin} />}
+                {isDesktop && !hasPlayerStats && <p className="text-sm text-ink-mid">Detailed stats are unavailable in this snapshot.</p>}
               </>
             )}
             {tab === 'plays' && (
@@ -86,6 +95,8 @@ function GamePageBody() {
                 <ScoringSummary game={game} />
                 <WinProbabilityChart game={game} />
                 <KeyPlays game={game} />
+                {isDesktop && game.scoring.length === 0 && game.win_prob.length === 0 &&
+                  <p className="text-sm text-ink-mid">Play details are unavailable in this snapshot.</p>}
               </>
             )}
           </main>

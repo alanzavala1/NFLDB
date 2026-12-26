@@ -5,6 +5,8 @@ import Nav from '../../components/Nav'
 import Card from '../../components/Card'
 import { PlayoffBracket } from '../../components/PlayoffBracket'
 import { QueryError, QueryLoading } from '../../components/QueryFeedback'
+import { isDesktop } from '../../desktop/environment'
+import { SnapshotDates } from '../../desktop/SnapshotDates'
 import { standingsQueryOptions } from './queries'
 import { loadedSeasons, selectedSeason } from '../../utils/seasons'
 import { ConferenceSection } from './StandingsTable'
@@ -45,7 +47,10 @@ export default function StandingsPage() {
       <main className="max-w-6xl mx-auto px-4 py-8">
         <Card title="Standings" className="mb-5">
           <div className="flex items-center justify-between gap-4 border-t border-surface-line px-4 py-3">
-            <p className="text-ink-dim text-[10px] uppercase tracking-widest font-bold">{season === null ? 'NFL Season' : `${season} NFL Season`}</p>
+            <div>
+              <p className="text-ink-dim text-[10px] uppercase tracking-widest font-bold">{season === null ? 'NFL Season' : `${season} NFL Season`}</p>
+              {isDesktop && seasons.data && <SnapshotDates season={season} />}
+            </div>
             <select
               aria-label="Season"
               value={season ?? ''}

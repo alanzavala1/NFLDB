@@ -29,3 +29,7 @@ types; see [frontend data flow](../docs/FRONTEND_DATA.md).
 Feature pages live in `src/features/`. Shared requests live in `src/api/`;
 `src/types/api.d.ts` contains generated API types. The existing assistant's
 streaming client is separate from ordinary TanStack Query requests.
+
+The [desktop app](../desktop/app/README.md) builds this same interface with
+`npm run build:desktop`. Desktop assets go to `desktop/app/dist/renderer`;
+the regular web build still goes to `frontend/dist`.

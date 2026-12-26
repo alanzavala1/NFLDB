@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
-import { client, requireData } from './client'
+import { isDesktop } from '../desktop/environment'
+import { ApiError, client, requireData } from './client'
 
 export async function fetchPlayer(playerId: string, signal?: AbortSignal) {
   const { data } = await client.GET('/api/players/{player_id}', {
@@ -23,6 +24,9 @@ export function playerQueryOptions(playerId: string | undefined) {
       return fetchPlayer(playerId, signal)
     },
     enabled: !!playerId,
+    ...(isDesktop && {
+      retry: (attempt: number, error: Error) => attempt < 1 && !(error instanceof ApiError && error.status === 404),
+    }),
   })
 }
 

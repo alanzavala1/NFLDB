@@ -10,6 +10,8 @@ import { standingsQueryOptions } from '../standings/queries'
 import { QueryFailure } from '../../components/QueryFeedback'
 import Card, { CardRow } from '../../components/Card'
 import Nav from '../../components/Nav'
+import { isDesktop } from '../../desktop/environment'
+import { SnapshotDates } from '../../desktop/SnapshotDates'
 import { SeasonCard } from './SeasonCard'
 import { WeekNavigator } from './WeekNavigator'
 import { FeaturedGameHero } from './FeaturedGame'
@@ -95,6 +97,7 @@ export default function ScoresPage() {
   } else {
     centerContent = (
       <>
+        {isDesktop && <StatusCard title="Saved scores and schedule" message={<SnapshotDates season={season} />} />}
         <WeekNavigator schedule={schedule} activeWeek={activeWeek} season={season} onWeekChange={setWeekParam} />
         {featuredGame && <FeaturedGameHero game={featuredGame} />}
         {kickoffSlots.map(slot => <KickoffSlotCard key={slot.key} label={slot.label} games={slot.games} />)}
@@ -120,7 +123,7 @@ export default function ScoresPage() {
             season={season}
             onSeasonChange={setSeasonParam}
           />
-          {canReadSeason && <TeamsCard rankings={powerQuery.data} loading={powerQuery.isPending} error={powerQuery.error} onRetry={() => void powerQuery.refetch()} />}
+          {canReadSeason && (!isDesktop || powerQuery.data) && <TeamsCard rankings={powerQuery.data} loading={powerQuery.isPending} error={powerQuery.error} onRetry={() => void powerQuery.refetch()} />}
         </aside>
 
         <section className="grid min-w-0 content-start gap-5">
@@ -134,7 +137,7 @@ export default function ScoresPage() {
             <>
               <ConferenceLeadersCard conference="AFC" standings={standingsQuery.data} season={season} loading={standingsQuery.isPending} error={standingsQuery.error} onRetry={() => void standingsQuery.refetch()} />
               <ConferenceLeadersCard conference="NFC" standings={standingsQuery.data} season={season} loading={standingsQuery.isPending} error={standingsQuery.error} onRetry={() => void standingsQuery.refetch()} />
-              <LeagueLeadersCard season={season} leaders={leadersQuery.data} loading={leadersQuery.isPending} error={leadersQuery.error} onRetry={() => void leadersQuery.refetch()} />
+              {(!isDesktop || leadersQuery.data) && <LeagueLeadersCard season={season} leaders={leadersQuery.data} loading={leadersQuery.isPending} error={leadersQuery.error} onRetry={() => void leadersQuery.refetch()} />}
             </>
           )}
         </aside>

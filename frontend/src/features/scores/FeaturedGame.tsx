@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
 import type { Game } from '../../types'
 import Card from '../../components/Card'
+import { isDesktop } from '../../desktop/environment'
+import { useLiveGame } from '../live-scores/useLiveGame'
+import { LiveScoreBlock } from './GameList'
 import { teamLogoUrl, teamNickname } from '../../utils/teams'
 import {
   MICRO, recordText, isFinished, gameWinner, formatSpread, formatTotalValue,
-  formatKickoffFact, weekLabel, primetimeBadge, finalLabel,
+  formatKickoffFact, weekLabel, primetimeBadge, finalLabel, withLiveFinal,
 } from './presentation'
 
 function HeroTeam({
@@ -42,7 +45,10 @@ function HeroTeam({
   )
 }
 
-export function FeaturedGameHero({ game }: { game: Game }) {
+export function FeaturedGameHero({ game: savedGame }: { game: Game }) {
+  const latest = useLiveGame(savedGame.game_id)
+  const live = isDesktop && !isFinished(savedGame) ? latest : null
+  const game = withLiveFinal(savedGame, live)
   const finished = isFinished(game)
   const winner = gameWinner(game)
   const playoff = game.game_type === 'SB' || game.game_type === 'CON'
@@ -89,8 +95,10 @@ export function FeaturedGameHero({ game }: { game: Game }) {
           align="left"
         />
         <div className="text-center">
-          {finished ? (
-            <div className="text-[11px] font-black uppercase tracking-[0.14em] text-ink-dim">{finalLabel(game)}</div>
+          {live?.state === 'in' ? <LiveScoreBlock live={live} /> : finished ? (
+            <div className="text-[11px] font-black uppercase tracking-[0.14em] text-ink-dim">
+              {finalLabel(game)}{game !== savedGame ? ' · Online' : ''}
+            </div>
           ) : (
             <>
               <div className="text-2xl font-black tabular-nums text-ink max-[780px]:text-lg">VS</div>

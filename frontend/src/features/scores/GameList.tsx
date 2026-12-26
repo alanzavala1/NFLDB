@@ -1,10 +1,11 @@
 import type { Game, LiveGameOut } from '../../types'
 import Card, { CardRow } from '../../components/Card'
+import { isDesktop } from '../../desktop/environment'
 import { useLiveGame } from '../live-scores/useLiveGame'
 import { teamLogoUrl, teamNickname } from '../../utils/teams'
 import {
   MICRO, recordText, isFinished, gameWinner, formatTimeShort, formatMonthDay,
-  finalLabel, formatSpread, formatTotalLine, dayAbbrev,
+  finalLabel, formatSpread, formatTotalLine, dayAbbrev, withLiveFinal,
 } from './presentation'
 
 function GameTeam({
@@ -31,7 +32,7 @@ function GameTeam({
   )
 }
 
-function LiveScoreBlock({ live }: { live: LiveGameOut }) {
+export function LiveScoreBlock({ live }: { live: LiveGameOut }) {
   // No dimming of a "losing" side here: the game isn't over, and greying out a
   // team that is one score behind reads as a result it hasn't earned.
   return (
@@ -48,7 +49,7 @@ function LiveScoreBlock({ live }: { live: LiveGameOut }) {
   )
 }
 
-function GameScoreBlock({ game, live }: { game: Game; live?: LiveGameOut | null }) {
+function GameScoreBlock({ game, live, onlineFinal }: { game: Game; live?: LiveGameOut | null; onlineFinal: boolean }) {
   const finished = isFinished(game)
   const awayWon = gameWinner(game) === game.away_team
   const homeWon = gameWinner(game) === game.home_team
@@ -71,7 +72,9 @@ function GameScoreBlock({ game, live }: { game: Game; live?: LiveGameOut | null 
         <span className="text-ink-dim">-</span>
         <span className={homeWon ? 'text-ink' : 'text-ink-dim'}>{game.home_score}</span>
       </div>
-      <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-dim">{finalLabel(game)}</div>
+      <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-ink-dim">
+        {finalLabel(game)}{onlineFinal ? ' · Online' : ''}
+      </div>
     </div>
   )
 }
@@ -92,8 +95,10 @@ function MarketLineMeta({ spread, total, label }: { spread: string | null; total
   )
 }
 
-function GameRow({ game }: { game: Game }) {
-  const live = useLiveGame(game.game_id)
+function GameRow({ game: savedGame }: { game: Game }) {
+  const latest = useLiveGame(savedGame.game_id)
+  const live = isDesktop && isFinished(savedGame) ? null : latest
+  const game = withLiveFinal(savedGame, live)
   const isLive = live?.state === 'in'
   // A game in progress is not finished, whatever the stored scores say.
   const finished = !isLive && isFinished(game)
@@ -128,7 +133,7 @@ function GameRow({ game }: { game: Game }) {
         finished={finished}
         align="left"
       />
-      <GameScoreBlock game={game} live={live} />
+      <GameScoreBlock game={game} live={live} onlineFinal={game !== savedGame} />
       <GameTeam
         team={game.home_team}
         record={game.home_record}
