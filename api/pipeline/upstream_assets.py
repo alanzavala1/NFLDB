@@ -20,22 +20,23 @@ def asset_version(asset):
     return 'github-asset-sha256:' + hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def validate_asset(key, season, asset):
+def validate_asset(key, season, asset, *, require_digest=True):
     repository, tag, template, _ = CORE_ASSETS[key]
     name = template.format(season=season)
     url = f'https://github.com/nflverse/{repository}/releases/download/{tag}/{name}'
-    digest = asset.get('digest', '')
+    digest = asset.get('digest')
+    valid_digest = (isinstance(digest, str) and digest.startswith('sha256:')
+                    and len(digest) == 71 and all(c in '0123456789abcdef' for c in digest[7:]))
     if (asset.get('repository') != repository or asset.get('tag') != tag or asset.get('name') != name
             or asset.get('url') != url or type(asset.get('id')) is not int or asset['id'] <= 0
             or type(asset.get('size')) is not int or asset['size'] <= 0
             or not isinstance(asset.get('updated_at'), str) or not asset['updated_at']
-            or not isinstance(digest, str) or not digest.startswith('sha256:')
-            or len(digest) != 71 or any(c not in '0123456789abcdef' for c in digest[7:])):
+            or not (valid_digest or (not require_digest and digest is None))):
         raise ValueError(f'{key}[{season}]: incomplete GitHub asset identity/SHA256')
     return asset
 
 
-def observe_core_assets(season):
+def observe_core_assets(season, *, require_digest=True):
     headers = {'Accept': 'application/vnd.github+json'}
     if token := os.environ.get('GITHUB_TOKEN'):
         headers['Authorization'] = f'Bearer {token}'
@@ -50,11 +51,11 @@ def observe_core_assets(season):
             item = matches[0]
             result[key] = validate_asset(key, season, dict(repository=repository, tag=tag, name=item['name'],
                 id=item['id'], size=item['size'], updated_at=item['updated_at'], digest=item.get('digest'),
-                url=item['browser_download_url']))
+                url=item['browser_download_url']), require_digest=require_digest)
     return result
 
 
-def download_asset(asset, output):
+def download_asset(asset, output, *, require_digest=True):
     """Public asset requests carry no API token, including across redirects."""
     output = Path(output)
     with output.open('xb') as target:
@@ -66,7 +67,9 @@ def download_asset(asset, output):
                     target.write(block)
                     digest.update(block)
                     size += len(block)
-            if size != asset['size'] or 'sha256:'+digest.hexdigest() != asset['digest']:
+            expected = asset.get('digest')
+            if (size != asset['size'] or (expected is not None and 'sha256:'+digest.hexdigest() != expected)
+                    or (require_digest and expected is None)):
                 raise ValueError('Downloaded asset differs from published size/SHA256')
         except BaseException:
             target.close()
